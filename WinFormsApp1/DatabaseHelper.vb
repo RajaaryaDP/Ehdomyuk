@@ -113,7 +113,13 @@ Public Module DatabaseHelper
 
             If Not hasUserKelasColumn Then
                 Using cmd As New MySqlCommand(
-                    "ALTER TABLE users ADD COLUMN kelas VARCHAR(20) NULL",
+                    "ALTER TABLE users ADD COLUMN kelas VARCHAR(30) NULL",
+                    connection)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Else
+                Using cmd As New MySqlCommand(
+                    "ALTER TABLE users MODIFY COLUMN kelas VARCHAR(30) NULL",
                     connection)
                     cmd.ExecuteNonQuery()
                 End Using
@@ -140,17 +146,24 @@ Public Module DatabaseHelper
             Using cmd As New MySqlCommand(
                 "CREATE TABLE IF NOT EXISTS dosen (" &
                 "  id INT AUTO_INCREMENT PRIMARY KEY," &
-                "  nidn VARCHAR(20) NULL UNIQUE," &
+                "  nidn VARCHAR(30) NULL UNIQUE," &
                 "  nama VARCHAR(100) NOT NULL" &
                 ")", connection)
                 cmd.ExecuteNonQuery()
             End Using
 
             Using cmd As New MySqlCommand(
+                "ALTER TABLE dosen MODIFY COLUMN nidn VARCHAR(30) NULL",
+                connection)
+                cmd.ExecuteNonQuery()
+            End Using
+
+            Using cmd As New MySqlCommand(
                 "CREATE TABLE IF NOT EXISTS mata_kuliah (" &
                 "  id INT AUTO_INCREMENT PRIMARY KEY," &
-                "  nama VARCHAR(100) NOT NULL," &
-                "  kelas VARCHAR(20) NULL DEFAULT 'TI 3C'," &
+                "  nama VARCHAR(120) NOT NULL," &
+                "  prodi VARCHAR(10) NULL DEFAULT NULL," &
+                "  kelas VARCHAR(30) NULL DEFAULT NULL," &
                 "  ruang VARCHAR(20) NULL," &
                 "  dosen_id INT NOT NULL," &
                 "  CONSTRAINT fk_mata_kuliah_dosen FOREIGN KEY (dosen_id) REFERENCES dosen (id) ON DELETE RESTRICT" &
@@ -167,7 +180,28 @@ Public Module DatabaseHelper
 
             If Not hasMkKelasColumn Then
                 Using cmd As New MySqlCommand(
-                    "ALTER TABLE mata_kuliah ADD COLUMN kelas VARCHAR(20) NULL DEFAULT 'TI 3C'",
+                    "ALTER TABLE mata_kuliah ADD COLUMN kelas VARCHAR(30) NULL DEFAULT NULL",
+                    connection)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Else
+                Using cmd As New MySqlCommand(
+                    "ALTER TABLE mata_kuliah MODIFY COLUMN nama VARCHAR(120) NOT NULL, MODIFY COLUMN kelas VARCHAR(30) NULL DEFAULT NULL",
+                    connection)
+                    cmd.ExecuteNonQuery()
+                End Using
+            End If
+
+            Dim hasMkProdiColumn As Boolean
+            Using cmd As New MySqlCommand("SHOW COLUMNS FROM mata_kuliah LIKE 'prodi'", connection)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    hasMkProdiColumn = reader.HasRows
+                End Using
+            End Using
+
+            If Not hasMkProdiColumn Then
+                Using cmd As New MySqlCommand(
+                    "ALTER TABLE mata_kuliah ADD COLUMN prodi VARCHAR(10) NULL DEFAULT 'TI' AFTER nama",
                     connection)
                     cmd.ExecuteNonQuery()
                 End Using
@@ -267,11 +301,13 @@ Public Module DatabaseHelper
     Public Const KompetensiSosial As String = "sosial"
 
     Public ReadOnly DaftarKompetensi As String() = {
-    KompetensiPedagogik,
-    KompetensiProfesional,
-    KompetensiKepribadian,
-    KompetensiSosial
-}
+        KompetensiPedagogik,
+        KompetensiProfesional,
+        KompetensiKepribadian,
+        KompetensiSosial
+    }
+
+    Public ReadOnly DaftarProdi As String() = {"TI", "TMD", "TMJ", "RKS"}
 
     ' Butir sesuai INSTRUMEN EDOM 2023 (skala 1-5).
     Private ReadOnly InstrumenEdom2023 As (Nomor As Integer, Kompetensi As String, Pertanyaan As String)() = {
@@ -501,102 +537,490 @@ Public Module DatabaseHelper
         Next
     End Sub
 
+    ' Daftar resmi dosen & mata kuliah JTK (TI, TMD, TMJ, RKS) 2026/2027 Ganjil
+    Private ReadOnly DataPengampu2026Ganjil As String() = {
+        "Hata Maulana - 198410232014041001 - Dosen - TI TMD TMJ RKS: TMD-Matematika Diskrit-TMD-CCIT 1A-2026/2027-Ganjil; TMD-Matematika Diskrit-TMD-LZPU 1A-2026/2027-Ganjil; TMD-Sistem Operasi-TMD 3A-2026/2027-Ganjil; TMD-Sistem Operasi-TMD 3B-2026/2027-Ganjil; TMD-Sistem Operasi-TMD-CCIT 3A-2026/2027-Ganjil; TMD-Produksi-TMD 5A-2026/2027-Ganjil",
+        "Euis Oktavianti - 198010272023212008 - Dosen - TI: TI-Matematika Diskrit-TI 1A-2026/2027-Ganjil; TI-Metode Numerik-TI 3A-2026/2027-Ganjil; TI-Metode Numerik-TI 3B-2026/2027-Ganjil; TI-Metode Numerik-TI-CCIT 3A-2026/2027-Ganjil; TI-Requirement Engineering-TI 5C-2026/2027-Ganjil; TI-Komunikasi Profesional-TI-CCIT 5A-2026/2027-Ganjil",
+        "Bambang Warsuta - 198411292020121002 - Dosen - TI TMD: TI-Manajemen Proyek TIK-TI 3A-2026/2027-Ganjil; TI-Manajemen Proyek TIK-TI 3C-2026/2027-Ganjil; TI-Desain UI/UX-TI-CCIT 3A-2026/2027-Ganjil; TI-Dokumentasi Sistem-TI 5B-2026/2027-Ganjil; TI-Dokumentasi Sistem-TI 5C-2026/2027-Ganjil; TI-Etika Profesional-TI-CCIT 5A-2026/2027-Ganjil; TMD-Hukum dan Etika-TMD 3A-2026/2027-Ganjil",
+        "Susana Dwi Yulianti - 198605222023212032 - Dosen - TMJ RKS: TMJ-Matematika Diskrit-TMJ-CCIT 1A-2026/2027-Ganjil; TMJ-Rekayasa Perangkat Lunak-TMJ 3B-2026/2027-Ganjil; TMJ-Pemrograman web (Front, Back End)-TMJ 3C-2026/2027-Ganjil; TMJ-Pemrograman web (Front, Back End)-TMJ-CCIT 3A-2026/2027-Ganjil; TMJ-Etika Profesional-TMJ 5A-2026/2027-Ganjil; TMJ-Etika Profesional-TMJ 5B-2026/2027-Ganjil; RKS-Matematika Diskrit-RKS 1A-2026/2027-Ganjil; RKS-Matematika Diskrit-RKS 1B-2026/2027-Ganjil",
+        "Mira Rosalina - 198701072022032004 - Dosen - TMD: TMD-Pengantar Teknologi Informasi dan Komunikasi-TMD-LZPU 1A-2026/2027-Ganjil; TMD-Pemodelan 3D-TMD 3A-2026/2027-Ganjil; TMD-Pengujian dan Evaluasi-TMD 5A-2026/2027-Ganjil; TMD-Pasca Produksi-TMD 5C-2026/2027-Ganjil; TMD-Pasca Produksi-TMD-CCIT 5A-2026/2027-Ganjil",
+        "Iik Muhamad Malik Matin - 199408202022031009 - Dosen - TMJ RKS: TMJ-Infrastruktur Jaringan/ perutean dan penyambungan-TMJ 3A-2026/2027-Ganjil; TMJ-Infrastruktur Jaringan/ perutean dan penyambungan-TMJ 3B-2026/2027-Ganjil; TMJ-Infrastruktur Jaringan/ perutean dan penyambungan-TMJ 3C-2026/2027-Ganjil; TMJ-Infrastruktur Jaringan/ perutean dan penyambungan-TMJ-CCIT 3A-2026/2027-Ganjil; TMJ-Pemodelan Jaringan-TMJ 5A-2026/2027-Ganjil; TMJ-Pemodelan Jaringan-TMJ-CCIT 5A-2026/2027-Ganjil; RKS-Pengantar Teknologi Informasi dan Komunikasi-RKS 1A-2026/2027-Ganjil",
+        "Rizki Elisa Nalawati - 199201302019032018 - Dosen - TI: TI-Matematika Diskrit-TI-MSU 1A-2026/2027-Ganjil; TI-Kecerdasan Buatan-TI 3B-2026/2027-Ganjil; TI-Kecerdasan Buatan-TI 3C-2026/2027-Ganjil; TI-Kecerdasan Buatan-TI-CCIT 3A-2026/2027-Ganjil; TI-Pemodelan Sistem-TI 5A-2026/2027-Ganjil; TI-Pemodelan Sistem-TI 5C-2026/2027-Ganjil",
+        "Maria Agustin - 197509152003122003 - Dosen - TI TMJ: TI-Matematika Diskrit-TI-CCIT 1A-2026/2027-Ganjil; TMJ-Rekayasa Perangkat Lunak-TMJ 3A-2026/2027-Ganjil; TMJ-Rekayasa Perangkat Lunak-TMJ 3C-2026/2027-Ganjil; TMJ-Etika Profesional-TMJ 5C-2026/2027-Ganjil; TMJ-Etika Profesional-TMJ-CCIT 5A-2026/2027-Ganjil",
+        "Anita Hidayati - 197908032003122003 - Dosen - TI TMJ: TI-Analisis dan Desain Sistem Informasi-TI 3A-2026/2027-Ganjil; TI-Analisis dan Desain Sistem Informasi-TI 3B-2026/2027-Ganjil; TI-Analisis dan Desain Sistem Informasi-TI 3C-2026/2027-Ganjil; TI-Requirement Engineering-TI 5A-2026/2027-Ganjil; TI-Requirement Engineering-TI 5B-2026/2027-Ganjil; TI-Requirement Engineering-TI-CCIT 5A-2026/2027-Ganjil; TMJ-Rekayasa Perangkat Lunak-TMJ-CCIT 3A-2026/2027-Ganjil",
+        "Dewi Yanti Liliana - 198111162005012004 - Dosen - TI TMJ: TI-Algoritma & Pemrograman-TI-LZPU 1A-2026/2027-Ganjil; TI-Kecerdasan Buatan-TI 3A-2026/2027-Ganjil; TI-Perencanaan Sistem-TI 5A-2026/2027-Ganjil; TI-Perencanaan Sistem-TI 5C-2026/2027-Ganjil; TMJ-Algoritma dan Pemrograman-TMJ 1B-2026/2027-Ganjil",
+        "Mera Kartika Delimayanti - 197904282005012002 - Dosen - TI: TI-Matematika Diskrit-TI-CCIT 1B-2026/2027-Ganjil; TI-Pemodelan Sistem-TI 5B-2026/2027-Ganjil; TI-Pemodelan Sistem-TI-CCIT 5A-2026/2027-Ganjil",
+        "Risna Sari - 198502272015042001 - Dosen - TI: TI-Pemrograman Basis Data-TI 3A-2026/2027-Ganjil; TI-Pemrograman Basis Data-TI 3B-2026/2027-Ganjil; TI-Pemrograman Basis Data-TI 3C-2026/2027-Ganjil; TI-Analisis dan Desain Sistem Informasi-TI-CCIT 3A-2026/2027-Ganjil; TI-Perencanaan Sistem-TI 5B-2026/2027-Ganjil; TI-Perencanaan Sistem-TI 5C-2026/2027-Ganjil; TI-Perencanaan Sistem-TI-CCIT 5A-2026/2027-Ganjil",
+        "Anggi Mardiyono - 198606072019031011 - Dosen - TI TMD TMJ: TI-Sistem Operasi-TI 1A-2026/2027-Ganjil; TI-Sistem Operasi-TI-LZPU 1A-2026/2027-Ganjil; TI-Grafika Komputer-TI 3C-2026/2027-Ganjil; TI-Implementasi Sistem-TI 5A-2026/2027-Ganjil; TI-Implementasi Sistem-TI 5B-2026/2027-Ganjil; TMD-Sistem Operasi-TMD 3C-2026/2027-Ganjil; TMJ-Pengantar Teknologi Informasi dan Komunikasi-TMJ 1B-2026/2027-Ganjil",
+        "Asep Taufik Muharram - 198410282019031005 - Dosen - TI: TI-Organisasi & Arsitektur Komputer-TI 1A-2026/2027-Ganjil; TI-Organisasi & Arsitektur Komputer-TI 1B-2026/2027-Ganjil; TI-Organisasi & Arsitektur Komputer-TI-MSU 1A-2026/2027-Ganjil; TI-Desain UI/UX-TI 3B-2026/2027-Ganjil; TI-Pemrograman Web Lanjut-TI 3C-2026/2027-Ganjil; TI-Implementasi Sistem-TI 5C-2026/2027-Ganjil; TI-Implementasi Sistem-TI-CCIT 5A-2026/2027-Ganjil",
+        "Iklima Ermis Ismail - 198807122018032001 - Dosen - TI TMD TMJ: TI-Algoritma & Pemrograman-TI 1B-2026/2027-Ganjil; TI-Algoritma & Pemrograman-TI 1C-2026/2027-Ganjil; TI-Algoritma & Pemrograman-TI-MSU 1A-2026/2027-Ganjil; TI-Dokumentasi Sistem-TI 5A-2026/2027-Ganjil; TI-Dokumentasi Sistem-TI-CCIT 5A-2026/2027-Ganjil; TMD-Matematika Diskrit-TMD 1C-2026/2027-Ganjil; TMJ-Algoritma dan Pemrograman-TMJ 1A-2026/2027-Ganjil",
+        "Ayres Pradiptyas - 198709122022032005 - Dosen - TI TMD: TI-Pancasila-TI 1A-2026/2027-Ganjil; TI-Pancasila-TI-CCIT 1A-2026/2027-Ganjil; TI-Pancasila-TI-CCIT 1B-2026/2027-Ganjil; TI-Pancasila-TI-MSU 1A-2026/2027-Ganjil; TI-Etika Profesional-TI 5B-2026/2027-Ganjil; TI-Komunikasi Profesional-TI 5C-2026/2027-Ganjil; TMD-Pancasila-TMD 1A-2026/2027-Ganjil; TMD-Pengantar Teknologi Informasi dan Komunikasi-TMD 1B-2026/2027-Ganjil",
+        "Mauli Denil - 199209092025061007 - Dosen - TI TMD: TI-Bahasa Inggris untuk TIK-TI 1A-2026/2027-Ganjil; TI-Bahasa Inggris untuk TIK-TI 1C-2026/2027-Ganjil; TI-Bahasa Inggris untuk TIK-TI-CCIT 1A-2026/2027-Ganjil; TI-Bahasa Inggris untuk TIK-TI-CCIT 1B-2026/2027-Ganjil; TI-Komunikasi Profesional-TI 5A-2026/2027-Ganjil; TI-Komunikasi Profesional-TI 5B-2026/2027-Ganjil; TMD-Bahasa Inggris untuk TIK-TMD 1B-2026/2027-Ganjil",
+        "Fajar Septian - 198909092025061002 - Dosen - TI TMD: TI-Organisasi & Arsitektur Komputer-TI-LZPU 1A-2026/2027-Ganjil; TI-Grafika Komputer-TI 3A-2026/2027-Ganjil; TI-Grafika Komputer-TI 3B-2026/2027-Ganjil; TI-Metode Numerik-TI 3C-2026/2027-Ganjil; TI-Grafika Komputer-TI-CCIT 3A-2026/2027-Ganjil; TI-Etika Profesional-TI 5A-2026/2027-Ganjil; TI-Etika Profesional-TI 5C-2026/2027-Ganjil; TMD-Algoritma dan Pemrograman-TMD 1B-2026/2027-Ganjil; TMD-Algoritma dan Pemrograman-TMD 1C-2026/2027-Ganjil",
+        "Chairul Fikri - 199708172025061006 - Dosen - TI TMJ: TI-Matematika Diskrit-TI 1B-2026/2027-Ganjil; TI-Organisasi & Arsitektur Komputer-TI 1C-2026/2027-Ganjil; TI-Sistem Operasi-TI-MSU 1A-2026/2027-Ganjil; TI-Pemrograman Visual-TI 3A-2026/2027-Ganjil; TI-Pemrograman Visual-TI 3B-2026/2027-Ganjil; TI-Pemrograman Visual-TI 3C-2026/2027-Ganjil; TI-Pemrograman Visual-TI-CCIT 3A-2026/2027-Ganjil; TMJ-Matematika Diskrit-TMJ 1C-2026/2027-Ganjil",
+        "Prihatin Oktivasari - 197910062003122001 - Dosen - TMJ RKS: TMJ-Dokumentasi Jaringan-TMJ 5A-2026/2027-Ganjil; TMJ-Dokumentasi Jaringan-TMJ 5B-2026/2027-Ganjil; TMJ-Dokumentasi Jaringan-TMJ-CCIT 5A-2026/2027-Ganjil; RKS-Fisika Dasar-RKS 1A-2026/2027-Ganjil; RKS-Fisika Dasar-RKS 1B-2026/2027-Ganjil",
+        "Defiana Arnaldy - 198112012015041001 - Dosen - TI TMJ RKS: TI-Sistem Operasi-TI 1B-2026/2027-Ganjil; TI-Sistem Terdistribusi-TI 3C-2026/2027-Ganjil; TMJ-Analisis Permintaan Jaringan-TMJ 5A-2026/2027-Ganjil; TMJ-Analisis Permintaan Jaringan-TMJ 5B-2026/2027-Ganjil; TMJ-Analisis Permintaan Jaringan-TMJ 5C-2026/2027-Ganjil; TMJ-Analisis Permintaan Jaringan-TMJ-CCIT 5A-2026/2027-Ganjil; RKS-Sistem Operasi-RKS 1B-2026/2027-Ganjil",
+        "Ayu Rosyida Zain - 198910112018032002 - Dosen - TI TMJ RKS: TI-Sistem Operasi-TI 1C-2026/2027-Ganjil; TMJ-Matematika Diskrit-TMJ 1B-2026/2027-Ganjil; TMJ-Metode Numerik-TMJ-CCIT 3A-2026/2027-Ganjil; TMJ-Pemodelan Jaringan-TMJ 5B-2026/2027-Ganjil; TMJ-Pemodelan Jaringan-TMJ 5C-2026/2027-Ganjil; RKS-Sistem Operasi-RKS 1A-2026/2027-Ganjil",
+        "Indra Hermawan - 198703132019031012 - Dosen - TMD TMJ: TMD-Pengantar Teknologi Informasi dan Komunikasi-TMD 1C-2026/2027-Ganjil; TMD-Pengantar Teknologi Informasi dan Komunikasi-TMD-CCIT 1A-2026/2027-Ganjil; TMJ-Pengantar Teknologi Informasi dan Komunikasi-TMJ 1A-2026/2027-Ganjil; TMJ-Pengantar Teknologi Informasi dan Komunikasi-TMJ 1C-2026/2027-Ganjil; TMJ-Komunikasi Profesional-TMJ 5A-2026/2027-Ganjil; TMJ-Komunikasi Profesional-TMJ 5B-2026/2027-Ganjil; TMJ-Komunikasi Profesional-TMJ 5C-2026/2027-Ganjil; TMJ-Komunikasi Profesional-TMJ-CCIT 5A-2026/2027-Ganjil",
+        "Asep Kurniawan - 199109262019031012 - Dosen - TMJ RKS: TMJ-Jaringan Komputer-TMJ 1C-2026/2027-Ganjil; TMJ-Keamanan Komputer-TMJ 3C-2026/2027-Ganjil; TMJ-Perencanaan Jaringan-TMJ 5A-2026/2027-Ganjil; TMJ-Perencanaan Jaringan-TMJ 5B-2026/2027-Ganjil; TMJ-Perencanaan Jaringan-TMJ 5C-2026/2027-Ganjil; TMJ-Perencanaan Jaringan-TMJ-CCIT 5A-2026/2027-Ganjil; RKS-Jaringan Komputer-RKS 1B-2026/2027-Ganjil",
+        "Ariawan Andi Suhandana - 198501292010121003 - Dosen - TI TMJ RKS: TI-Algoritma & Pemrograman-TI 1A-2026/2027-Ganjil; TMJ-Algoritma dan Pemrograman-TMJ 1C-2026/2027-Ganjil; TMJ-Algoritma dan Pemrograman-TMJ-CCIT 1A-2026/2027-Ganjil; TMJ-Pemrograman Berorientasi Objek-TMJ 3A-2026/2027-Ganjil; TMJ-Pemrograman Berorientasi Objek-TMJ 3B-2026/2027-Ganjil; TMJ-Pemrograman Berorientasi Objek-TMJ 3C-2026/2027-Ganjil; RKS-Algoritma dan Pemrograman Dasar-RKS 1A-2026/2027-Ganjil",
+        "Chandra Wirawan - 198211282024211009 - Dosen - TMJ: TMJ-Piranti Komputer-TMJ 1A-2026/2027-Ganjil; TMJ-Piranti Komputer-TMJ 1B-2026/2027-Ganjil; TMJ-Piranti Komputer-TMJ 1C-2026/2027-Ganjil; TMJ-Piranti Komputer-TMJ-CCIT 1A-2026/2027-Ganjil; TMJ-Pemrograman web (Front, Back End)-TMJ 3A-2026/2027-Ganjil; TMJ-Pemrograman web (Front, Back End)-TMJ 3B-2026/2027-Ganjil; TMJ-Implementasi Jaringan-TMJ 5B-2026/2027-Ganjil; TMJ-Dokumentasi Jaringan-TMJ 5C-2026/2027-Ganjil",
+        "Dwi Ermawati - 199106202025062002 - Dosen - TMJ: TMJ-Pengantar Teknologi Informasi dan Komunikasi-TMJ 1A-2026/2027-Ganjil; TMJ-Sistem Operasi-TMJ 1B-2026/2027-Ganjil; TMJ-Pengantar Teknologi Informasi dan Komunikasi-TMJ 1C-2026/2027-Ganjil; TMJ-Implementasi Jaringan-TMJ 5A-2026/2027-Ganjil; TMJ-Implementasi Jaringan-TMJ 5B-2026/2027-Ganjil; TMJ-Dokumentasi Jaringan-TMJ 5C-2026/2027-Ganjil",
+        "Ratna Widya Iswara - 199206052022032008 - Dosen - TI TMD TMJ: TI-Bahasa Inggris untuk TIK-TI 1B-2026/2027-Ganjil; TMD-Bahasa Inggris untuk TIK-TMD 1A-2026/2027-Ganjil; TMD-Pancasila-TMD 1C-2026/2027-Ganjil; TMD-Bahasa Mandarin-TMD-LZPU 1A-2026/2027-Ganjil; TMJ-Bahasa Inggris untuk TIK-TMJ-CCIT 1A-2026/2027-Ganjil; TMJ-English for IT Professional-TMJ 3A-2026/2027-Ganjil; TMJ-English for IT Professional-TMJ 3B-2026/2027-Ganjil; TMJ-English for IT Professional-TMJ 3C-2026/2027-Ganjil; TMJ-English for IT Professional-TMJ-CCIT 3A-2026/2027-Ganjil",
+        "Dinda Kadarwati - 199403102022032016 - Dosen - TMD TMJ RKS: TMD-Pancasila-TMD-LZPU 1A-2026/2027-Ganjil; TMD-Kewarganegaraan-TMD 3B-2026/2027-Ganjil; TMD-Bahasa Indonesia-TMD 3C-2026/2027-Ganjil; TMJ-Bahasa Indonesia-TMJ 1A-2026/2027-Ganjil; TMJ-Bahasa Indonesia-TMJ 1B-2026/2027-Ganjil; TMJ-Bahasa Indonesia-TMJ 1C-2026/2027-Ganjil; TMJ-Bahasa Indonesia-TMJ-CCIT 1A-2026/2027-Ganjil; RKS-Pancasila-RKS 1A-2026/2027-Ganjil; RKS-Pancasila-RKS 1B-2026/2027-Ganjil",
+        "Iwan Sonjaya - 197605302008121002 - Dosen - TI TMD: TI-Desain UI/UX-TI 3A-2026/2027-Ganjil; TI-Desain UI/UX-TI 3C-2026/2027-Ganjil; TMD-Perancangan dan Pengembangan Game-TMD 3A-2026/2027-Ganjil; TMD-Perancangan dan Pengembangan Game-TMD 3B-2026/2027-Ganjil; TMD-Perancangan dan Pengembangan Game-TMD 3C-2026/2027-Ganjil; TMD-Perancangan dan Pengembangan Game-TMD-CCIT 3A-2026/2027-Ganjil; TMD-Pengujian dan Evaluasi-TMD 5C-2026/2027-Ganjil; TMD-Pengujian dan Evaluasi-TMD-CCIT 5A-2026/2027-Ganjil",
+        "Noorlela Marcheta - 199303022019032022 - Dosen - TMD: TMD-Pengantar Multimedia-TMD 1A-2026/2027-Ganjil; TMD-Pengantar Multimedia-TMD 1B-2026/2027-Ganjil; TMD-Pengantar Multimedia-TMD 1C-2026/2027-Ganjil; TMD-Pengantar Multimedia-TMD-LZPU 1A-2026/2027-Ganjil; TMD-Rekayasa Perangkat Lunak Multimedia-TMD 3A-2026/2027-Ganjil; TMD-Dokumentasi Produk-TMD-CCIT 5A-2026/2027-Ganjil",
+        "Ade Rahma Yuly - 199007252020122012 - Dosen - TMD: TMD-Pengantar Desain Komunikasi Visual-TMD 1A-2026/2027-Ganjil; TMD-Pengantar Desain Komunikasi Visual-TMD 1B-2026/2027-Ganjil; TMD-Pengantar Desain Komunikasi Visual-TMD 1C-2026/2027-Ganjil; TMD-Pengantar Desain Komunikasi Visual-TMD-LZPU 1A-2026/2027-Ganjil; TMD-Desain Web-TMD 3A-2026/2027-Ganjil; TMD-Pra Produksi-TMD 5B-2026/2027-Ganjil; TMD-Pra Produksi-TMD 5C-2026/2027-Ganjil; TMD-Produksi-TMD-CCIT 5A-2026/2027-Ganjil",
+        "Malisa Huzaifa - 199110042019032024 - Dosen - TMD: TMD-Algoritma dan Pemrograman-TMD 1A-2026/2027-Ganjil; TMD-Algoritma dan Pemrograman-TMD-CCIT 1A-2026/2027-Ganjil; TMD-Algoritma dan Pemrograman-TMD-LZPU 1A-2026/2027-Ganjil; TMD-Pemrograman Berbasis Objek-TMD 3A-2026/2027-Ganjil; TMD-Pemrograman Berbasis Objek-TMD-CCIT 3A-2026/2027-Ganjil; TMD-Pasca Produksi-TMD 5A-2026/2027-Ganjil; TMD-Pasca Produksi-TMD 5B-2026/2027-Ganjil; TMD-Dokumentasi Produk-TMD 5C-2026/2027-Ganjil",
+        "Yoyok Sabar Waluyo - 197011061998021001 - Dosen - TMD: TMD-Bahasa Inggris untuk TIK-TMD 1C-2026/2027-Ganjil; TMD-Hukum dan Etika-TMD 3B-2026/2027-Ganjil; TMD-Kewarganegaraan-TMD-CCIT 3A-2026/2027-Ganjil; TMD-Etika Profesi-TMD 5A-2026/2027-Ganjil; TMD-Etika Profesi-TMD 5B-2026/2027-Ganjil; TMD-Etika Profesi-TMD 5C-2026/2027-Ganjil; TMD-Etika Profesi-TMD-CCIT 5A-2026/2027-Ganjil",
+        "Fitria Nugrahani - 198905102022032006 - Dosen - TMD TMJ: TMD-Pancasila-TMD-CCIT 1A-2026/2027-Ganjil; TMD-Kewarganegaraan-TMD 3A-2026/2027-Ganjil; TMD-Hukum dan Etika-TMD 3C-2026/2027-Ganjil; TMD-Komunikasi Profesional-TMD 5A-2026/2027-Ganjil; TMD-Komunikasi Profesional-TMD 5B-2026/2027-Ganjil; TMD-Komunikasi Profesional-TMD 5C-2026/2027-Ganjil; TMD-Komunikasi Profesional-TMD-CCIT 5A-2026/2027-Ganjil; TMJ-Kewarganegaraan-TMJ-CCIT 1A-2026/2027-Ganjil",
+        "Sinantya Feranti Anindya - 199302012022032010 - Dosen - TMD: TMD-Pengantar Teknologi Informasi dan Komunikasi-TMD 1A-2026/2027-Ganjil; TMD-Grafika Komputer-TMD 3A-2026/2027-Ganjil; TMD-Grafika Komputer-TMD-CCIT 3A-2026/2027-Ganjil; TMD-Pra Produksi-TMD 5A-2026/2027-Ganjil; TMD-Produksi-TMD 5B-2026/2027-Ganjil; TMD-Produksi-TMD 5C-2026/2027-Ganjil; TMD-Pra Produksi-TMD-CCIT 5A-2026/2027-Ganjil",
+        "Fachroni Arbi Murad - 9202017012019840513 - Dosen - TI TMJ RKS: TI-Sistem Terdistribusi-TI 3A-2026/2027-Ganjil; TI-Sistem Terdistribusi-TI 3B-2026/2027-Ganjil; TMJ-Jaringan Komputer-TMJ 1A-2026/2027-Ganjil; TMJ-Jaringan Komputer-TMJ 1B-2026/2027-Ganjil; TMJ-Organisasi & Arsitektur Komputer-TMJ 3C-2026/2027-Ganjil; TMJ-Implementasi Jaringan-TMJ 5C-2026/2027-Ganjil; TMJ-Implementasi Jaringan-TMJ-CCIT 5A-2026/2027-Ganjil; RKS-Jaringan Komputer-RKS 1A-2026/2027-Ganjil",
+        "Andika Riyadi Jasril - 199108142025061008 - Dosen - TMJ RKS: TMJ-Sistem Operasi-TMJ 1A-2026/2027-Ganjil; TMJ-Sistem Operasi-TMJ 1B-2026/2027-Ganjil; TMJ-Sistem Operasi-TMJ 1C-2026/2027-Ganjil; TMJ-Jaringan Komputer-TMJ-CCIT 1A-2026/2027-Ganjil; TMJ-Keamanan Komputer-TMJ 3A-2026/2027-Ganjil; TMJ-Keamanan Komputer-TMJ 3B-2026/2027-Ganjil; TMJ-Implementasi Jaringan-TMJ 5A-2026/2027-Ganjil; RKS-Pengantar Teknologi Informasi dan Komunikasi-RKS 1B-2026/2027-Ganjil",
+        "Agus Setiawan - 520000000000000588 - Dosen - TMD TMJ: TMD-Matematika Diskrit-TMD 1A-2026/2027-Ganjil; TMD-Matematika Diskrit-TMD 1B-2026/2027-Ganjil; TMJ-Metode Numerik-TMJ 3A-2026/2027-Ganjil; TMJ-Metode Numerik-TMJ 3B-2026/2027-Ganjil; TMJ-Metode Numerik-TMJ 3C-2026/2027-Ganjil",
+        "Muhammad Abdul Hadi - 520000000000000226 - Dosen - TI TMD: TI-Manajemen Proyek TIK-TI 3B-2026/2027-Ganjil; TMD-Rekayasa Perangkat Lunak Multimedia-TMD 3B-2026/2027-Ganjil; TMD-Rekayasa Perangkat Lunak Multimedia-TMD 3C-2026/2027-Ganjil",
+        "Aryajaya Alamsyah - 520000000000000676 - Dosen - TMD: TMD-Pemrograman Berbasis Objek-TMD 3B-2026/2027-Ganjil; TMD-Pemrograman Berbasis Objek-TMD 3C-2026/2027-Ganjil",
+        "Asep Erlan Maulana - 520000000000000658 - Dosen - TMD: TMD-Desain Web-TMD 3B-2026/2027-Ganjil; TMD-Desain Web-TMD 3C-2026/2027-Ganjil; TMD-Desain Web-TMD-CCIT 3A-2026/2027-Ganjil",
+        "Budiarto - 520000000000000745 - Dosen - TMJ: TMJ-Organisasi & Arsitektur Komputer-TMJ 3A-2026/2027-Ganjil; TMJ-Organisasi & Arsitektur Komputer-TMJ 3B-2026/2027-Ganjil",
+        "Feri Fahrianto - 520000000000000021 - Dosen - RKS: RKS-Algoritma dan Pemrograman Dasar-RKS 1B-2026/2027-Ganjil",
+        "Ikbal Maulana - 520000000000000746 - Dosen - TI: TI-Pemrograman Web Lanjut-TI 3A-2026/2027-Ganjil; TI-Pemrograman Web Lanjut-TI 3B-2026/2027-Ganjil",
+        "Indah Sari Mukarrahmah - 520000000000000302 - Dosen - TMD: TMD-Pemodelan 3D-TMD 3B-2026/2027-Ganjil; TMD-Pemodelan 3D-TMD 3C-2026/2027-Ganjil; TMD-Pengujian dan Evaluasi-TMD 5B-2026/2027-Ganjil",
+        "Mahbubul Wathoni - 520000000000000233 - Dosen - TMD: TMD-Grafika Komputer-TMD 3B-2026/2027-Ganjil; TMD-Grafika Komputer-TMD 3C-2026/2027-Ganjil",
+        "Oscar Rachman - 520000000000000771 - Dosen - TMJ: TMJ-Sistem Embedded-TMJ 3C-2026/2027-Ganjil",
+        "Rahmatia Ayu Widyaningrum - 520000000000000696 - Dosen - TMD: TMD-Bahasa Indonesia-TMD 3A-2026/2027-Ganjil; TMD-Bahasa Indonesia-TMD 3B-2026/2027-Ganjil; TMD-Bahasa Indonesia-TMD-CCIT 3A-2026/2027-Ganjil",
+        "Syamsi Dwi Cahya - 59152016040119890406 - Dosen - TMD: TMD-Dokumentasi Produk-TMD 5A-2026/2027-Ganjil; TMD-Dokumentasi Produk-TMD 5B-2026/2027-Ganjil",
+        "Kusnar Budi Handaka - - Dosen - TI TMD: TI-Pancasila-TI 1B-2026/2027-Ganjil; TI-Pancasila-TI 1C-2026/2027-Ganjil; TI-Pancasila-TI-LZPU 1A-2026/2027-Ganjil; TI-Pancasila-TI-CCIT 1B-2026/2027-Ganjil; TMD-Pancasila-TMD 1B-2026/2027-Ganjil; TMD-Kewarganegaraan-TMD 3C-2026/2027-Ganjil",
+        "Ali - - Dosen - TI: TI-Pendidikan Agama-TI 1A-2026/2027-Ganjil; TI-Pendidikan Agama-TI 1C-2026/2027-Ganjil; TI-Pendidikan Agama-TI-CCIT 1B-2026/2027-Ganjil; TI-Pendidikan Agama-TI-LZPU 1A-2026/2027-Ganjil; TI-Pendidikan Agama-TI-MSU 1A-2026/2027-Ganjil",
+        "Ismah - - Dosen - TI: TI-Matematika Diskrit-TI 1C-2026/2027-Ganjil; TI-Matematika Diskrit-TI-CCIT 1C-2026/2027-Ganjil; TI-Matematika Diskrit-TI-LZPU 1A-2026/2027-Ganjil",
+        "Adi Arman - - Dosen - RKS: RKS-Pendidikan Agama-RKS 1A-2026/2027-Ganjil; RKS-Pendidikan Agama-RKS 1B-2026/2027-Ganjil",
+        "Dicky Kurniawan - - Dosen - TMJ: TMJ-Sistem Embedded-TMJ-CCIT 3A-2026/2027-Ganjil",
+        "Hidayat - - Dosen - TI TMD TMJ: TI-Pendidikan Agama-TI 1B-2026/2027-Ganjil; TI-Pendidikan Agama-TI-CCIT 1A-2026/2027-Ganjil; TMD-Pendidikan Agama-TMD 1C-2026/2027-Ganjil; TMD-Pendidikan Agama-TMD-LZPU 1A-2026/2027-Ganjil; TMJ-Pendidikan Agama-TMJ 1C-2026/2027-Ganjil",
+        "Ibnu Mulyana - - Dosen - TMD: TMD-Menggambar-TMD 1A-2026/2027-Ganjil; TMD-Menggambar-TMD 1C-2026/2027-Ganjil; TMD-Menggambar-TMD-LZPU 1A-2026/2027-Ganjil",
+        "Melisa - - Dosen - TMD TMJ: TMD-Pendidikan Agama-TMD 1A-2026/2027-Ganjil; TMD-Pendidikan Agama-TMD 1B-2026/2027-Ganjil; TMD-Pendidikan Agama-TMD-CCIT 1A-2026/2027-Ganjil; TMJ-Pendidikan Agama-TMJ 1A-2026/2027-Ganjil; TMJ-Pendidikan Agama-TMJ 1B-2026/2027-Ganjil",
+        "Nur Fauzi - - Dosen - TMJ: TMJ-Sistem Embedded-TMJ 3A-2026/2027-Ganjil; TMJ-Sistem Embedded-TMJ 3B-2026/2027-Ganjil",
+        "Yogi Widiawati - - Dosen - TI: TI-Bahasa Inggris untuk TIK-TI-LZPU 1A-2026/2027-Ganjil; TI-Bahasa Inggris untuk TIK-TI-MSU 1A-2026/2027-Ganjil",
+        "Yulianto Hadiprawiro - - Dosen - TMD: TMD-Menggambar-TMD 1B-2026/2027-Ganjil"
+    }
+
     Private Sub EnsureTI3CCoursesAndLecturers(connection As MySqlConnection)
-        ' Migrasi nama dosen/matkul lama ke daftar resmi TI 3C agar riwayat EDOM tetap terjaga
-        Using cmd As New MySqlCommand("UPDATE dosen SET nama = 'Asep Taufik Muharram', nidn = NULL WHERE nama = 'Asep Taufik, M.Kom.'", connection)
-            cmd.ExecuteNonQuery()
-        End Using
-        Using cmd As New MySqlCommand("UPDATE dosen SET nama = 'Risna Sari', nidn = NULL WHERE nama = 'Risna Sari, M.Kom.'", connection)
-            cmd.ExecuteNonQuery()
-        End Using
-        Using cmd As New MySqlCommand("UPDATE mata_kuliah SET nama = 'TIK306 - Pemrograman Web Lanjut', kelas = 'TI 3C' WHERE nama = 'Pemrograman Web Lanjut'", connection)
-            cmd.ExecuteNonQuery()
-        End Using
-        Using cmd As New MySqlCommand("UPDATE mata_kuliah SET nama = 'TIK307 - Pemrograman Basis Data', kelas = 'TI 3C' WHERE nama = 'Pemrograman Basis Data'", connection)
-            cmd.ExecuteNonQuery()
+        ' 1. Perbaiki mata kuliah yang tidak sengaja tersimpan sebagai TI 3C akibat form lama tanpa kolom Kelas
+        CleanupMisassignedTI3CCourses(connection)
+
+        ' 2. Jika database sudah terisi daftar dosen JTK (>= 30 dosen), jangan menimpa/mengubah nama dosen
+        '    maupun mata kuliah yang sudah dirapikan atau ditambah manual oleh admin.
+        Dim existingDosenCount As Integer = 0
+        Using cntCmd As New MySqlCommand("SELECT COUNT(*) FROM dosen", connection)
+            existingDosenCount = Convert.ToInt32(cntCmd.ExecuteScalar())
         End Using
 
-        ' Bersihkan matkul & dosen dummy lama di luar daftar TI 3C
-        Dim legacyCourses As String() = {
-            "Pemrograman Berorientasi Objek",
-            "Workshop Aplikasi Enterprise",
-            "Administrasi Basis Data",
-            "Analisis Sistem",
-            "Rekayasa Perangkat Lunak"
-        }
-        For Each mkNama In legacyCourses
-            Using cmd As New MySqlCommand("DELETE FROM mata_kuliah WHERE nama = @n", connection)
-                cmd.Parameters.AddWithValue("@n", mkNama)
+        If existingDosenCount >= 30 Then
+            Return
+        End If
+
+        ' 3. Normalisasi data dummy lama hanya untuk database awal (< 30 dosen)
+        Try
+            Using cmd As New MySqlCommand(
+                "UPDATE dosen SET nama = 'Asep Taufik Muharram' WHERE LOWER(TRIM(nama)) IN ('asep taufik, m.kom.', 'asep taufik')",
+                connection)
                 cmd.ExecuteNonQuery()
             End Using
-        Next
-
-        Dim legacyDosen As String() = {"Bagus Wijaya, M.Kom.", "Dr. Hendra Pratama, M.T."}
-        For Each dNama In legacyDosen
-            Using cmd As New MySqlCommand("UPDATE users SET dosen_id = NULL WHERE dosen_id IN (SELECT id FROM dosen WHERE nama = @n)", connection)
-                cmd.Parameters.AddWithValue("@n", dNama)
+            Using cmd As New MySqlCommand(
+                "UPDATE dosen SET nama = 'Risna Sari' WHERE LOWER(TRIM(nama)) = 'risna sari, m.kom.'",
+                connection)
                 cmd.ExecuteNonQuery()
             End Using
-            Using cmd As New MySqlCommand("DELETE FROM dosen WHERE nama = @n", connection)
-                cmd.Parameters.AddWithValue("@n", dNama)
+            Using cmd As New MySqlCommand("UPDATE dosen SET nama = TRIM(nama)", connection)
                 cmd.ExecuteNonQuery()
             End Using
-        Next
+            Using cmd As New MySqlCommand(
+                "UPDATE mata_kuliah SET nama = TRIM(SUBSTRING_INDEX(nama, ' - ', -1)), prodi = 'TI' WHERE nama LIKE 'TIK3__ - %'",
+                connection)
+                cmd.ExecuteNonQuery()
+            End Using
+            Using cmd As New MySqlCommand(
+                "UPDATE mata_kuliah SET nama = TRIM(nama), kelas = TRIM(kelas) WHERE kelas IS NOT NULL",
+                connection)
+                cmd.ExecuteNonQuery()
+            End Using
+        Catch
+        End Try
 
-        ' 10 Dosen & 10 Mata Kuliah TI 3C (NIP/NIDN dikosongkan karena belum tersedia)
-        Dim daftarTI3C As (Matkul As String, Ruang As String, Dosen As String)() = {
-            ("TIK309 - Grafika Komputer", "AA 301", "Anggi Mardiyono"),
-            ("TIK308 - Analisis dan Desain Sistem Informasi", "AA 302", "Anita Hidayati"),
-            ("TIK306 - Pemrograman Web Lanjut", "Lab RPL 1", "Asep Taufik Muharram"),
-            ("TIK302 - Manajemen Proyek TIK", "GSG 201", "Bambang Warsuta"),
-            ("TIK301 - Pemrograman Visual", "Lab RPL 2", "Chairul Fikri"),
-            ("TIK310 - Sistem Terdistribusi", "AA 304", "Defiana Arnaldy"),
-            ("TIK305 - Metode Numerik", "PUT 301", "Fajar Septian"),
-            ("TIK303 - Desain UI/UX", "Lab Multimedia", "Iwan Sonjaya"),
-            ("TIK307 - Pemrograman Basis Data", "GSG 204", "Risna Sari"),
-            ("TIK304 - Kecerdasan Buatan", "AA 205", "Rizki Elisa Nalawati")
-        }
+        Try
+            Dim legacyDosen As String() = {"Bagus Wijaya, M.Kom.", "Bagus Wijaya", "Dr. Hendra Pratama, M.T.", "Hendra Pratama"}
+            For Each dNama In legacyDosen
+                Using cmd As New MySqlCommand("UPDATE users SET dosen_id = NULL WHERE dosen_id IN (SELECT id FROM dosen WHERE nama = @n)", connection)
+                    cmd.Parameters.AddWithValue("@n", dNama)
+                    cmd.ExecuteNonQuery()
+                End Using
+                Using cmd As New MySqlCommand(
+                    "DELETE j FROM edom_jawaban j JOIN edom_pengisian p ON p.id = j.pengisian_id " &
+                    "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id JOIN dosen d ON d.id = mk.dosen_id WHERE d.nama = @n", connection)
+                    cmd.Parameters.AddWithValue("@n", dNama)
+                    cmd.ExecuteNonQuery()
+                End Using
+                Using cmd As New MySqlCommand(
+                    "DELETE p FROM edom_pengisian p JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
+                    "JOIN dosen d ON d.id = mk.dosen_id WHERE d.nama = @n", connection)
+                    cmd.Parameters.AddWithValue("@n", dNama)
+                    cmd.ExecuteNonQuery()
+                End Using
+                Using cmd As New MySqlCommand("DELETE FROM mata_kuliah WHERE dosen_id IN (SELECT id FROM dosen WHERE nama = @n)", connection)
+                    cmd.Parameters.AddWithValue("@n", dNama)
+                    cmd.ExecuteNonQuery()
+                End Using
+                Using cmd As New MySqlCommand("DELETE FROM dosen WHERE nama = @n", connection)
+                    cmd.Parameters.AddWithValue("@n", dNama)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
 
-        For Each item In daftarTI3C
-            Dim dosenId As Integer = 0
-            Using cmd As New MySqlCommand("SELECT id FROM dosen WHERE nama = @nama LIMIT 1", connection)
-                cmd.Parameters.AddWithValue("@nama", item.Dosen)
-                Dim res = cmd.ExecuteScalar()
-                If res IsNot Nothing AndAlso res IsNot DBNull.Value Then
-                    dosenId = Convert.ToInt32(res)
+            Dim legacyOnlyCourses As String() = {"Workshop Aplikasi Enterprise", "Administrasi Basis Data", "Analisis Sistem"}
+            For Each mkNama In legacyOnlyCourses
+                Using cmd As New MySqlCommand("DELETE FROM mata_kuliah WHERE nama = @n", connection)
+                    cmd.Parameters.AddWithValue("@n", mkNama)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
+
+            Using cmd As New MySqlCommand(
+                "DELETE FROM mata_kuliah WHERE nama IN ('Pemrograman Berorientasi Objek', 'Rekayasa Perangkat Lunak') AND kelas LIKE 'TI%'",
+                connection)
+                cmd.ExecuteNonQuery()
+            End Using
+
+            Using cmd As New MySqlCommand(
+                "DELETE mk FROM mata_kuliah mk JOIN dosen d ON d.id = mk.dosen_id " &
+                "WHERE mk.nama = 'Pemrograman Web Lanjut' AND mk.kelas = 'TI 3A' AND d.nama = 'Asep Taufik Muharram'",
+                connection)
+                cmd.ExecuteNonQuery()
+            End Using
+        Catch
+        End Try
+
+        DeduplicateDosenDanMataKuliah(connection)
+
+        ' 4. Seed awal 61 dosen & 329 kelas mata kuliah resmi (tanpa membuat akun login baru)
+        Dim dosenByName As New Dictionary(Of String, (Id As Integer, Nidn As String))(StringComparer.OrdinalIgnoreCase)
+        Dim dosenByNidn As New Dictionary(Of String, (Id As Integer, Nama As String))(StringComparer.OrdinalIgnoreCase)
+        Using cmd As New MySqlCommand("SELECT id, nama, COALESCE(nidn, '') AS nidn FROM dosen ORDER BY id ASC", connection)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    Dim dId As Integer = reader.GetInt32("id")
+                    Dim dNama As String = reader.GetString("nama").Trim()
+                    Dim dNidn As String = reader.GetString("nidn").Trim()
+                    If Not dosenByName.ContainsKey(dNama) Then
+                        dosenByName(dNama) = (dId, dNidn)
+                    End If
+                    If dNidn.Length > 0 AndAlso Not dosenByNidn.ContainsKey(dNidn) Then
+                        dosenByNidn(dNidn) = (dId, dNama)
+                    End If
+                End While
+            End Using
+        End Using
+
+        Dim mkSet As New Dictionary(Of String, (Id As Integer, Prodi As String))(StringComparer.OrdinalIgnoreCase)
+        Using cmd As New MySqlCommand("SELECT id, nama, COALESCE(kelas, '') AS kelas, dosen_id, COALESCE(prodi, '') AS prodi FROM mata_kuliah ORDER BY id ASC", connection)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    Dim key As String = $"{reader.GetString("nama").Trim()}|{reader.GetString("kelas").Trim()}|{reader.GetInt32("dosen_id")}"
+                    If Not mkSet.ContainsKey(key) Then
+                        mkSet(key) = (reader.GetInt32("id"), reader.GetString("prodi").Trim())
+                    End If
+                End While
+            End Using
+        End Using
+
+        Using transaction As MySqlTransaction = connection.BeginTransaction()
+            Try
+                For Each rawLine As String In DataPengampu2026Ganjil
+                    Dim colonIdx As Integer = rawLine.IndexOf(":"c)
+                    If colonIdx <= 0 Then Continue For
+
+                    Dim head As String = rawLine.Substring(0, colonIdx).Trim()
+                    Dim tail As String = rawLine.Substring(colonIdx + 1).Trim()
+
+                    Dim dosenIdx As Integer = head.IndexOf(" - Dosen - ", StringComparison.OrdinalIgnoreCase)
+                    If dosenIdx <= 0 Then Continue For
+
+                    Dim nameAndNip As String = head.Substring(0, dosenIdx).Trim()
+                    Dim dashIdx As Integer = nameAndNip.IndexOf(" - ", StringComparison.Ordinal)
+                    Dim namaDosen As String
+                    Dim nipDosen As String = ""
+
+                    If dashIdx > 0 Then
+                        namaDosen = nameAndNip.Substring(0, dashIdx).Trim()
+                        nipDosen = nameAndNip.Substring(dashIdx + 3).Trim()
+                        If nipDosen = "-" Then nipDosen = ""
+                    ElseIf nameAndNip.EndsWith(" -", StringComparison.Ordinal) Then
+                        namaDosen = nameAndNip.Substring(0, nameAndNip.Length - 2).Trim()
+                    Else
+                        namaDosen = nameAndNip.TrimEnd("-"c, " "c)
+                    End If
+
+                    Dim dosenEntry As (Id As Integer, Nidn As String) = Nothing
+                    Dim nidnOwner As (Id As Integer, Nama As String) = Nothing
+                    Dim dosenId As Integer
+
+                    If dosenByName.TryGetValue(namaDosen, dosenEntry) Then
+                        dosenId = dosenEntry.Id
+                        If Not String.IsNullOrEmpty(nipDosen) AndAlso
+                           Not String.Equals(dosenEntry.Nidn, nipDosen, StringComparison.Ordinal) AndAlso
+                           Not dosenByNidn.ContainsKey(nipDosen) Then
+                            Using updCmd As New MySqlCommand("UPDATE dosen SET nidn = @nidn WHERE id = @id", connection, transaction)
+                                updCmd.Parameters.AddWithValue("@nidn", nipDosen)
+                                updCmd.Parameters.AddWithValue("@id", dosenId)
+                                updCmd.ExecuteNonQuery()
+                            End Using
+                            dosenByName(namaDosen) = (dosenId, nipDosen)
+                            dosenByNidn(nipDosen) = (dosenId, namaDosen)
+                        End If
+                    ElseIf nipDosen.Length > 0 AndAlso dosenByNidn.TryGetValue(nipDosen, nidnOwner) Then
+                        dosenId = nidnOwner.Id
+                    Else
+                        Using insCmd As New MySqlCommand("INSERT INTO dosen (nidn, nama) VALUES (@nidn, @nama)", connection, transaction)
+                            insCmd.Parameters.AddWithValue("@nidn", NullIfEmpty(nipDosen))
+                            insCmd.Parameters.AddWithValue("@nama", namaDosen)
+                            insCmd.ExecuteNonQuery()
+                            dosenId = Convert.ToInt32(insCmd.LastInsertedId)
+                        End Using
+                        dosenByName(namaDosen) = (dosenId, nipDosen)
+                        If nipDosen.Length > 0 Then
+                            dosenByNidn(nipDosen) = (dosenId, namaDosen)
+                        End If
+                    End If
+
+                    Const suffix As String = "-2026/2027-Ganjil"
+                    For Each rawItem As String In tail.Split(";"c)
+                        Dim itemStr As String = rawItem.Trim()
+                        If String.IsNullOrEmpty(itemStr) Then Continue For
+
+                        If itemStr.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) Then
+                            itemStr = itemStr.Substring(0, itemStr.Length - suffix.Length)
+                        End If
+
+                        Dim firstDash As Integer = itemStr.IndexOf("-"c)
+                        If firstDash <= 0 Then Continue For
+
+                        Dim prodi As String = itemStr.Substring(0, firstDash).Trim()
+                        Dim rest As String = itemStr.Substring(firstDash + 1)
+                        Dim kelasMarker As Integer = rest.LastIndexOf("-" & prodi, StringComparison.Ordinal)
+                        If kelasMarker <= 0 Then Continue For
+
+                        Dim namaMatkul As String = rest.Substring(0, kelasMarker).Trim()
+                        Dim namaKelas As String = rest.Substring(kelasMarker + 1).Trim()
+                        Dim mkKey As String = $"{namaMatkul}|{namaKelas}|{dosenId}"
+
+                        Dim mkExisting As (Id As Integer, Prodi As String) = Nothing
+                        If mkSet.TryGetValue(mkKey, mkExisting) Then
+                            If Not String.Equals(mkExisting.Prodi, prodi, StringComparison.OrdinalIgnoreCase) Then
+                                Using updMk As New MySqlCommand("UPDATE mata_kuliah SET prodi = @prodi WHERE id = @id", connection, transaction)
+                                    updMk.Parameters.AddWithValue("@prodi", prodi)
+                                    updMk.Parameters.AddWithValue("@id", mkExisting.Id)
+                                    updMk.ExecuteNonQuery()
+                                End Using
+                                mkSet(mkKey) = (mkExisting.Id, prodi)
+                            End If
+                        Else
+                            Using insMk As New MySqlCommand(
+                                "INSERT INTO mata_kuliah (nama, prodi, kelas, ruang, dosen_id) VALUES (@nama, @prodi, @kelas, NULL, @dosen)",
+                                connection, transaction)
+                                insMk.Parameters.AddWithValue("@nama", namaMatkul)
+                                insMk.Parameters.AddWithValue("@prodi", prodi)
+                                insMk.Parameters.AddWithValue("@kelas", namaKelas)
+                                insMk.Parameters.AddWithValue("@dosen", dosenId)
+                                insMk.ExecuteNonQuery()
+                                mkSet(mkKey) = (Convert.ToInt32(insMk.LastInsertedId), prodi)
+                            End Using
+                        End If
+                    Next
+                Next
+
+                transaction.Commit()
+            Catch
+                transaction.Rollback()
+                Throw
+            End Try
+        End Using
+
+        DeduplicateDosenDanMataKuliah(connection)
+    End Sub
+
+    Private Sub CleanupMisassignedTI3CCourses(connection As MySqlConnection)
+        Try
+            ' Jika sebelumnya admin mengisi kode kelas di kotak Ruang saat form lama belum memiliki input Kelas,
+            ' pindahkan nilai tersebut ke kolom kelas yang sebenarnya.
+            Using cmd As New MySqlCommand(
+                "UPDATE mata_kuliah " &
+                "SET kelas = TRIM(ruang), ruang = NULL " &
+                "WHERE LOWER(TRIM(COALESCE(kelas, ''))) = 'ti 3c' " &
+                "  AND (TRIM(COALESCE(ruang, '')) LIKE 'TI %' " &
+                "    OR TRIM(COALESCE(ruang, '')) LIKE 'TI-%' " &
+                "    OR TRIM(COALESCE(ruang, '')) LIKE 'TMD%' " &
+                "    OR TRIM(COALESCE(ruang, '')) LIKE 'TMJ%' " &
+                "    OR TRIM(COALESCE(ruang, '')) LIKE 'RKS%')", connection)
+                cmd.ExecuteNonQuery()
+            End Using
+
+            ' Matematika Diskrit adalah mata kuliah semester 1 (bukan TI 3C).
+            ' Jika Matematika Diskrit tidak sengaja tersimpan sebagai kelas TI 3C (mis. Ismah - Matematika Diskrit),
+            ' pindahkan ke TI 1C atau hapus baris duplikatnya bila dosen tersebut sudah punya kelas TI 1C.
+            Dim strayMatdis As New List(Of (Id As Integer, DosenId As Integer))
+            Using cmd As New MySqlCommand(
+                "SELECT id, dosen_id FROM mata_kuliah " &
+                "WHERE LOWER(TRIM(nama)) = 'matematika diskrit' AND LOWER(TRIM(COALESCE(kelas, ''))) = 'ti 3c'",
+                connection)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    While reader.Read()
+                        strayMatdis.Add((reader.GetInt32("id"), reader.GetInt32("dosen_id")))
+                    End While
+                End Using
+            End Using
+
+            For Each stray In strayMatdis
+                Dim otherCount As Integer = 0
+                Using chk As New MySqlCommand(
+                    "SELECT COUNT(*) FROM mata_kuliah " &
+                    "WHERE dosen_id = @dosenId AND LOWER(TRIM(nama)) = 'matematika diskrit' AND id <> @id",
+                    connection)
+                    chk.Parameters.AddWithValue("@dosenId", stray.DosenId)
+                    chk.Parameters.AddWithValue("@id", stray.Id)
+                    otherCount = Convert.ToInt32(chk.ExecuteScalar())
+                End Using
+
+                If otherCount > 0 Then
+                    Using delJ As New MySqlCommand(
+                        "DELETE j FROM edom_jawaban j JOIN edom_pengisian p ON p.id = j.pengisian_id WHERE p.mata_kuliah_id = @id",
+                        connection)
+                        delJ.Parameters.AddWithValue("@id", stray.Id)
+                        delJ.ExecuteNonQuery()
+                    End Using
+                    Using delP As New MySqlCommand("DELETE FROM edom_pengisian WHERE mata_kuliah_id = @id", connection)
+                        delP.Parameters.AddWithValue("@id", stray.Id)
+                        delP.ExecuteNonQuery()
+                    End Using
+                    Using delMk As New MySqlCommand("DELETE FROM mata_kuliah WHERE id = @id", connection)
+                        delMk.Parameters.AddWithValue("@id", stray.Id)
+                        delMk.ExecuteNonQuery()
+                    End Using
+                Else
+                    Using updMk As New MySqlCommand(
+                        "UPDATE mata_kuliah SET kelas = 'TI 1C', prodi = 'TI' WHERE id = @id",
+                        connection)
+                        updMk.Parameters.AddWithValue("@id", stray.Id)
+                        updMk.ExecuteNonQuery()
+                    End Using
                 End If
+            Next
+        Catch
+        End Try
+    End Sub
+
+    Private Sub DeduplicateDosenDanMataKuliah(connection As MySqlConnection)
+        ' A. Satukan baris dosen yang memiliki nama sama (case-insensitive)
+        Dim semuaDosen As New List(Of (Id As Integer, Nama As String, Nidn As String))
+        Using cmd As New MySqlCommand("SELECT id, TRIM(nama) AS nama, COALESCE(TRIM(nidn), '') AS nidn FROM dosen ORDER BY id ASC", connection)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    semuaDosen.Add((reader.GetInt32("id"), reader.GetString("nama"), reader.GetString("nidn")))
+                End While
             End Using
+        End Using
 
-            If dosenId = 0 Then
-                Using cmd As New MySqlCommand("INSERT INTO dosen (nidn, nama) VALUES (NULL, @nama)", connection)
-                    cmd.Parameters.AddWithValue("@nama", item.Dosen)
+        For Each grp In semuaDosen.GroupBy(Function(d) d.Nama.ToLowerInvariant())
+            If grp.Count() <= 1 Then Continue For
+
+            Dim keep = grp.OrderByDescending(Function(d) If(d.Nidn.Length > 0, 1, 0)).ThenBy(Function(d) d.Id).First()
+            Dim bestNidn As String = grp.Select(Function(d) d.Nidn).FirstOrDefault(Function(n) Not String.IsNullOrEmpty(n))
+
+            For Each dup In grp
+                If dup.Id = keep.Id Then Continue For
+
+                Using cmd As New MySqlCommand("UPDATE users SET dosen_id = @keepId WHERE dosen_id = @dupId", connection)
+                    cmd.Parameters.AddWithValue("@keepId", keep.Id)
+                    cmd.Parameters.AddWithValue("@dupId", dup.Id)
                     cmd.ExecuteNonQuery()
-                    dosenId = Convert.ToInt32(cmd.LastInsertedId)
                 End Using
-            End If
 
-            Dim mkExists As Integer
-            Using cmd As New MySqlCommand("SELECT COUNT(*) FROM mata_kuliah WHERE nama = @n", connection)
-                cmd.Parameters.AddWithValue("@n", item.Matkul)
-                mkExists = Convert.ToInt32(cmd.ExecuteScalar())
+                Using cmd As New MySqlCommand("UPDATE mata_kuliah SET dosen_id = @keepId WHERE dosen_id = @dupId", connection)
+                    cmd.Parameters.AddWithValue("@keepId", keep.Id)
+                    cmd.Parameters.AddWithValue("@dupId", dup.Id)
+                    cmd.ExecuteNonQuery()
+                End Using
+
+                Using cmd As New MySqlCommand("DELETE FROM dosen WHERE id = @dupId", connection)
+                    cmd.Parameters.AddWithValue("@dupId", dup.Id)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
+
+            If Not String.IsNullOrEmpty(bestNidn) AndAlso Not String.Equals(keep.Nidn, bestNidn, StringComparison.Ordinal) Then
+                Try
+                    Using cmd As New MySqlCommand("UPDATE dosen SET nidn = @nidn WHERE id = @id", connection)
+                        cmd.Parameters.AddWithValue("@nidn", bestNidn)
+                        cmd.Parameters.AddWithValue("@id", keep.Id)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                Catch
+                End Try
+            End If
+        Next
+
+        ' B. Satukan baris mata_kuliah yang ganda untuk kombinasi (nama, kelas, dosen_id) yang sama
+        Dim semuaMk As New List(Of (Id As Integer, Nama As String, Kelas As String, DosenId As Integer, JmlPengisian As Integer))
+        Const mkListQuery As String =
+            "SELECT mk.id, TRIM(mk.nama) AS nama, COALESCE(TRIM(mk.kelas), '') AS kelas, mk.dosen_id, " &
+            "(SELECT COUNT(*) FROM edom_pengisian p WHERE p.mata_kuliah_id = mk.id) AS jml " &
+            "FROM mata_kuliah mk ORDER BY mk.id ASC"
+
+        Using cmd As New MySqlCommand(mkListQuery, connection)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    semuaMk.Add((
+                        reader.GetInt32("id"),
+                        reader.GetString("nama"),
+                        reader.GetString("kelas"),
+                        reader.GetInt32("dosen_id"),
+                        Convert.ToInt32(reader("jml"))
+                    ))
+                End While
             End Using
+        End Using
 
-            If mkExists = 0 Then
+        For Each grp In semuaMk.GroupBy(Function(m) $"{m.Nama.ToLowerInvariant()}|{m.Kelas.ToLowerInvariant()}|{m.DosenId}")
+            If grp.Count() <= 1 Then Continue For
+
+            Dim keep = grp.OrderByDescending(Function(m) m.JmlPengisian).ThenBy(Function(m) m.Id).First()
+
+            For Each dup In grp
+                If dup.Id = keep.Id Then Continue For
+
                 Using cmd As New MySqlCommand(
-                    "INSERT INTO mata_kuliah (nama, kelas, ruang, dosen_id) VALUES (@n, 'TI 3C', @r, @d)", connection)
-                    cmd.Parameters.AddWithValue("@n", item.Matkul)
-                    cmd.Parameters.AddWithValue("@r", item.Ruang)
-                    cmd.Parameters.AddWithValue("@d", dosenId)
+                    "UPDATE edom_pengisian p_dup " &
+                    "LEFT JOIN edom_pengisian p_keep ON p_keep.mata_kuliah_id = @keepId AND p_keep.username = p_dup.username " &
+                    "SET p_dup.mata_kuliah_id = @keepId " &
+                    "WHERE p_dup.mata_kuliah_id = @dupId AND p_keep.id IS NULL", connection)
+                    cmd.Parameters.AddWithValue("@keepId", keep.Id)
+                    cmd.Parameters.AddWithValue("@dupId", dup.Id)
                     cmd.ExecuteNonQuery()
                 End Using
-            Else
+
                 Using cmd As New MySqlCommand(
-                    "UPDATE mata_kuliah SET kelas = 'TI 3C', dosen_id = @d WHERE nama = @n AND (kelas IS NULL OR TRIM(kelas) = '' OR kelas <> 'TI 3C')", connection)
-                    cmd.Parameters.AddWithValue("@d", dosenId)
-                    cmd.Parameters.AddWithValue("@n", item.Matkul)
+                    "DELETE j FROM edom_jawaban j JOIN edom_pengisian p ON p.id = j.pengisian_id WHERE p.mata_kuliah_id = @dupId",
+                    connection)
+                    cmd.Parameters.AddWithValue("@dupId", dup.Id)
                     cmd.ExecuteNonQuery()
                 End Using
-            End If
+
+                Using cmd As New MySqlCommand("DELETE FROM edom_pengisian WHERE mata_kuliah_id = @dupId", connection)
+                    cmd.Parameters.AddWithValue("@dupId", dup.Id)
+                    cmd.ExecuteNonQuery()
+                End Using
+
+                Using cmd As New MySqlCommand("DELETE FROM mata_kuliah WHERE id = @dupId", connection)
+                    cmd.Parameters.AddWithValue("@dupId", dup.Id)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
         Next
     End Sub
 
@@ -608,7 +1032,7 @@ Public Module DatabaseHelper
 
         If count = 0 Then
             Dim mkIdWeb As Integer = 0
-            Using cmd As New MySqlCommand("SELECT id FROM mata_kuliah WHERE nama = 'TIK306 - Pemrograman Web Lanjut' LIMIT 1", connection)
+            Using cmd As New MySqlCommand("SELECT id FROM mata_kuliah WHERE nama = 'Pemrograman Web Lanjut' AND kelas = 'TI 3C' LIMIT 1", connection)
                 Dim res = cmd.ExecuteScalar()
                 If res IsNot Nothing AndAlso res IsNot DBNull.Value Then mkIdWeb = Convert.ToInt32(res)
             End Using
@@ -627,7 +1051,7 @@ Public Module DatabaseHelper
             End If
 
             Dim mkIdDb As Integer = 0
-            Using cmd As New MySqlCommand("SELECT id FROM mata_kuliah WHERE nama = 'TIK307 - Pemrograman Basis Data' LIMIT 1", connection)
+            Using cmd As New MySqlCommand("SELECT id FROM mata_kuliah WHERE nama = 'Pemrograman Basis Data' AND kelas = 'TI 3C' LIMIT 1", connection)
                 Dim res = cmd.ExecuteScalar()
                 If res IsNot Nothing AndAlso res IsNot DBNull.Value Then mkIdDb = Convert.ToInt32(res)
             End Using
@@ -763,18 +1187,35 @@ Public Module DatabaseHelper
         Const selesaiQuery As String =
             "SELECT COUNT(*) FROM users u " &
             "WHERE u.role = 'mahasiswa' " &
-            "  AND (SELECT COUNT(*) FROM mata_kuliah) > 0 " &
-            "  AND (SELECT COUNT(DISTINCT p.mata_kuliah_id) FROM edom_pengisian p " &
-            "       WHERE p.username = u.username) = (SELECT COUNT(*) FROM mata_kuliah)"
+            "  AND (SELECT COUNT(*) FROM mata_kuliah mk " &
+            "       WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "         AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'))) > 0 " &
+            "  AND (SELECT COUNT(DISTINCT p.mata_kuliah_id) " &
+            "       FROM edom_pengisian p " &
+            "       JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
+            "       WHERE LOWER(TRIM(p.username)) = LOWER(TRIM(u.username)) " &
+            "         AND NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "         AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'))) " &
+            "      >= (SELECT COUNT(*) FROM mata_kuliah mk " &
+            "          WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "            AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C')))"
+
+        Const mhsPerKelasQuery As String =
+            "SELECT COALESCE(NULLIF(TRIM(kelas), ''), 'TI 3C') AS kelas, COUNT(*) AS jumlah " &
+            "FROM users WHERE role = 'mahasiswa' " &
+            "GROUP BY COALESCE(NULLIF(TRIM(kelas), ''), 'TI 3C')"
 
         Const perMataKuliahQuery As String =
-            "SELECT mk.nama, d.nama AS dosen, COUNT(u.username) AS sudah " &
+            "SELECT mk.id, mk.nama, " &
+            "COALESCE(NULLIF(TRIM(mk.prodi), ''), SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI'), ' ', 1), '-', 1)) AS prodi, " &
+            "COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
+            "d.nama AS dosen, " &
+            "COUNT(DISTINCT p.username) AS sudah " &
             "FROM mata_kuliah mk " &
             "JOIN dosen d ON d.id = mk.dosen_id " &
             "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id " &
-            "LEFT JOIN users u ON u.username = p.username AND u.role = 'mahasiswa' " &
-            "GROUP BY mk.id, mk.nama, d.nama " &
-            "ORDER BY sudah, mk.nama"
+            "GROUP BY mk.id, mk.nama, mk.prodi, mk.kelas, d.nama " &
+            "ORDER BY mk.nama, mk.kelas, d.nama"
 
         Dim ringkasan As New RingkasanProgres
 
@@ -800,18 +1241,46 @@ Public Module DatabaseHelper
                 ringkasan.MahasiswaSelesai = 0
             End Try
 
+            Dim mhsPerKelas As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+            Try
+                Using command As New MySqlCommand(mhsPerKelasQuery, connection)
+                    Using reader As MySqlDataReader = command.ExecuteReader()
+                        While reader.Read()
+                            mhsPerKelas(reader.GetString("kelas")) = Convert.ToInt32(reader("jumlah"))
+                        End While
+                    End Using
+                End Using
+            Catch
+            End Try
+
             Using command As New MySqlCommand(perMataKuliahQuery, connection)
                 Using reader As MySqlDataReader = command.ExecuteReader()
                     While reader.Read()
+                        Dim kls As String = reader.GetString("kelas")
+                        Dim totalKelas As Integer = If(mhsPerKelas.ContainsKey(kls), mhsPerKelas(kls), 0)
                         ringkasan.PerMataKuliah.Add(New ProgresMataKuliah With {
+                            .Id = reader.GetInt32("id"),
                             .Nama = reader.GetString("nama"),
+                            .Prodi = reader.GetString("prodi"),
+                            .Kelas = kls,
                             .Dosen = reader.GetString("dosen"),
-                            .Sudah = Convert.ToInt32(reader("sudah"))
+                            .Sudah = Convert.ToInt32(reader("sudah")),
+                            .TotalMahasiswaKelas = totalKelas
                         })
                     End While
                 End Using
             End Using
         End Using
+
+        ' Urutkan kelas yang memiliki mahasiswa terdaftar lebih dulu (dari persentase pengisian terendah),
+        ' diikuti kelas lainnya berdasarkan nama mata kuliah dan kelas.
+        ringkasan.PerMataKuliah = ringkasan.PerMataKuliah _
+            .OrderBy(Function(m) If(m.TotalMahasiswaKelas > 0, 0, 1)) _
+            .ThenBy(Function(m) If(m.TotalMahasiswaKelas > 0, CDbl(m.Sudah) / m.TotalMahasiswaKelas, 0.0)) _
+            .ThenBy(Function(m) m.Nama, StringComparer.OrdinalIgnoreCase) _
+            .ThenBy(Function(m) m.Kelas, StringComparer.OrdinalIgnoreCase) _
+            .ThenBy(Function(m) m.Dosen, StringComparer.OrdinalIgnoreCase) _
+            .ToList()
 
         Return ringkasan
     End Function
@@ -962,14 +1431,46 @@ Public Module DatabaseHelper
         Return item
     End Function
 
+    Public Function GetDaftarKelas() As List(Of String)
+        Dim hasil As New List(Of String)
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            Const query As String =
+                "SELECT DISTINCT TRIM(kelas) AS kelas FROM mata_kuliah " &
+                "WHERE NULLIF(TRIM(kelas), '') IS NOT NULL ORDER BY TRIM(kelas)"
+
+            Using cmd As New MySqlCommand(query, connection)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    While reader.Read()
+                        hasil.Add(reader.GetString("kelas"))
+                    End While
+                End Using
+            End Using
+        End Using
+
+        Return hasil
+    End Function
+
+    Private Function InferProdiFromKelas(kelas As String) As String
+        Dim k As String = If(kelas, "").Trim().ToUpperInvariant()
+        If k.StartsWith("TMD", StringComparison.Ordinal) Then Return "TMD"
+        If k.StartsWith("TMJ", StringComparison.Ordinal) Then Return "TMJ"
+        If k.StartsWith("RKS", StringComparison.Ordinal) Then Return "RKS"
+        If k.StartsWith("TI", StringComparison.Ordinal) Then Return "TI"
+        Return ""
+    End Function
+
     Public Function GetMataKuliah(Optional kelasFilter As String = Nothing) As List(Of MataKuliahItem)
         Dim filterKelas As String = If(kelasFilter, "").Trim()
         Const query As String =
-            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') AS kelas, mk.ruang, mk.dosen_id, d.nama AS dosen " &
+            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, mk.ruang, mk.dosen_id, d.nama AS dosen " &
             "FROM mata_kuliah mk " &
             "JOIN dosen d ON d.id = mk.dosen_id " &
-            "WHERE (@kelas = '' OR COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') = @kelas) " &
-            "ORDER BY mk.nama"
+            "WHERE (@kelas = '' OR LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas)) " &
+            "ORDER BY mk.nama, mk.kelas, d.nama"
 
         Dim items As New List(Of MataKuliahItem)
 
@@ -997,19 +1498,28 @@ Public Module DatabaseHelper
         Return items
     End Function
 
-    Public Sub AddMataKuliah(nama As String, ruang As String, dosenId As Integer, Optional kelas As String = "TI 3C")
+    Public Sub AddMataKuliah(nama As String, kelas As String, ruang As String, dosenId As Integer)
+        Dim cleanKelas As String = If(kelas, "").Trim()
+        Dim prodi As String = InferProdiFromKelas(cleanKelas)
+
         Execute(
-            "INSERT INTO mata_kuliah (nama, kelas, ruang, dosen_id) VALUES (@nama, @kelas, @ruang, @dosen)",
-            ("@nama", nama),
-            ("@kelas", If(String.IsNullOrWhiteSpace(kelas), "TI 3C", kelas.Trim())),
+            "INSERT INTO mata_kuliah (nama, prodi, kelas, ruang, dosen_id) VALUES (@nama, @prodi, @kelas, @ruang, @dosen)",
+            ("@nama", nama.Trim()),
+            ("@prodi", NullIfEmpty(prodi)),
+            ("@kelas", NullIfEmpty(cleanKelas)),
             ("@ruang", NullIfEmpty(ruang)),
             ("@dosen", dosenId))
     End Sub
 
-    Public Sub UpdateMataKuliah(id As Integer, nama As String, ruang As String, dosenId As Integer)
+    Public Sub UpdateMataKuliah(id As Integer, nama As String, kelas As String, ruang As String, dosenId As Integer)
+        Dim cleanKelas As String = If(kelas, "").Trim()
+        Dim prodi As String = InferProdiFromKelas(cleanKelas)
+
         Execute(
-            "UPDATE mata_kuliah SET nama = @nama, ruang = @ruang, dosen_id = @dosen WHERE id = @id",
-            ("@nama", nama),
+            "UPDATE mata_kuliah SET nama = @nama, prodi = @prodi, kelas = @kelas, ruang = @ruang, dosen_id = @dosen WHERE id = @id",
+            ("@nama", nama.Trim()),
+            ("@prodi", NullIfEmpty(prodi)),
+            ("@kelas", NullIfEmpty(cleanKelas)),
             ("@ruang", NullIfEmpty(ruang)),
             ("@dosen", dosenId),
             ("@id", id))
@@ -1122,11 +1632,11 @@ Public Module DatabaseHelper
 
     Public Function GetMataKuliahByDosen(dosenId As Integer) As List(Of MataKuliahItem)
         Const query As String =
-            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') AS kelas, mk.ruang, mk.dosen_id, d.nama AS dosen " &
+            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, mk.ruang, mk.dosen_id, d.nama AS dosen " &
             "FROM mata_kuliah mk " &
             "JOIN dosen d ON d.id = mk.dosen_id " &
             "WHERE mk.dosen_id = @dosenId " &
-            "ORDER BY COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C'), mk.nama"
+            "ORDER BY COALESCE(NULLIF(TRIM(mk.kelas), ''), '-'), mk.nama"
 
         Dim items As New List(Of MataKuliahItem)
 
@@ -1185,14 +1695,14 @@ Public Module DatabaseHelper
             ' Statistik per mata kuliah & kelas yang diampu dosen
             Const mkQuery As String =
                 "SELECT mk.id, mk.nama, mk.ruang, " &
-                "COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') AS kelas, " &
-                "COUNT(p.username) AS sudah, " &
+                "COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
+                "COUNT(DISTINCT p.username) AS sudah, " &
                 "COALESCE(AVG(p.nilai_rata_rata), 0) AS avg_skor " &
                 "FROM mata_kuliah mk " &
                 "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id " &
                 "WHERE mk.dosen_id = @dosenId " &
-                "GROUP BY mk.id, mk.nama, mk.ruang, COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') " &
-                "ORDER BY COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C'), mk.nama"
+                "GROUP BY mk.id, mk.nama, mk.ruang, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') " &
+                "ORDER BY COALESCE(NULLIF(TRIM(mk.kelas), ''), '-'), mk.nama"
 
             Using cmd As New MySqlCommand(mkQuery, connection)
                 cmd.Parameters.AddWithValue("@dosenId", dosenId)
@@ -1239,7 +1749,7 @@ Public Module DatabaseHelper
                     Function(m) String.Equals(m.Kelas, filterKelas, StringComparison.OrdinalIgnoreCase)
                 ).ToList()
 
-                stats.TotalMahasiswa = If(mahasiswaPerKelas.ContainsKey(filterKelas), mahasiswaPerKelas(filterKelas), 0)
+                stats.TotalMahasiswa = mkDiKelas.Sum(Function(m) m.TotalMahasiswa)
                 stats.SudahMengisi = mkDiKelas.Sum(Function(m) m.Sudah)
                 stats.BelumMengisi = Math.Max(0, stats.TotalMahasiswa - stats.SudahMengisi)
                 stats.Persentase = If(stats.TotalMahasiswa > 0, Math.Round((CDbl(stats.SudahMengisi) / stats.TotalMahasiswa) * 100, 1), 0)
@@ -1254,7 +1764,7 @@ Public Module DatabaseHelper
                     "FROM edom_pengisian p " &
                     "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
                     "WHERE mk.dosen_id = @dosenId " &
-                    "  AND COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') = @kelas"
+                    "  AND LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas)"
 
                 Using cmd As New MySqlCommand(avgScoreQuery, connection)
                     cmd.Parameters.AddWithValue("@dosenId", dosenId)
@@ -1284,7 +1794,7 @@ Public Module DatabaseHelper
                     "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
                     "LEFT JOIN users u ON u.username = p.username " &
                     "WHERE mk.dosen_id = @dosenId " &
-                    "  AND COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') = @kelas " &
+                    "  AND LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas) " &
                     "ORDER BY p.diisi_pada DESC"
 
                 Using cmd As New MySqlCommand(feedbackQuery, connection)
@@ -1310,15 +1820,7 @@ Public Module DatabaseHelper
                 End Using
             Else
                 ' Agregasi seluruh kelas yang diajar dosen ini
-                Dim kelasDiajar As List(Of String) = stats.PerMataKuliah _
-                    .Select(Function(m) m.Kelas) _
-                    .Where(Function(k) Not String.IsNullOrWhiteSpace(k)) _
-                    .Distinct(StringComparer.OrdinalIgnoreCase) _
-                    .ToList()
-
-                Dim totalMhsDiajar As Integer = kelasDiajar.Sum(
-                    Function(k) If(mahasiswaPerKelas.ContainsKey(k), mahasiswaPerKelas(k), 0)
-                )
+                Dim totalMhsDiajar As Integer = stats.PerMataKuliah.Sum(Function(m) m.TotalMahasiswa)
                 Dim totalSudah As Integer = stats.PerMataKuliah.Sum(Function(m) m.Sudah)
 
                 stats.TotalMahasiswa = totalMhsDiajar
@@ -1575,7 +2077,7 @@ Public Module DatabaseHelper
             "  JOIN edom_pengisian p ON p.id = j.pengisian_id " &
             "  JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
             "  WHERE mk.dosen_id = @dosenId " &
-            "    AND (@kelas = '' OR COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') = @kelas)" &
+            "    AND (@kelas = '' OR LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas))" &
             ") x ON x.pertanyaan_id = q.id " &
             "WHERE q.aktif = 1 " &
             "GROUP BY q.id, q.nomor, q.kompetensi, q.pertanyaan " &
@@ -1629,9 +2131,10 @@ Public Module DatabaseHelper
             "  p.saran " &
             "FROM dosen d " &
             "JOIN mata_kuliah mk ON mk.dosen_id = d.id " &
-            "LEFT JOIN users u ON u.username = @username " &
-            "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id AND p.username = @username " &
-            "WHERE COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI 3C') = COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C') " &
+            "LEFT JOIN users u ON LOWER(TRIM(u.username)) = LOWER(TRIM(@username)) " &
+            "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id AND LOWER(TRIM(p.username)) = LOWER(TRIM(@username)) " &
+            "WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "  AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C')) " &
             "ORDER BY mk.nama ASC, d.nama ASC"
 
         Dim items As New List(Of EdomMahasiswaItem)
@@ -1976,9 +2479,13 @@ Public Class UserProfilItem
 End Class
 
 Public Class ProgresMataKuliah
+    Public Property Id As Integer
     Public Property Nama As String
+    Public Property Prodi As String
+    Public Property Kelas As String
     Public Property Dosen As String
     Public Property Sudah As Integer
+    Public Property TotalMahasiswaKelas As Integer
 End Class
 
 Public Class RingkasanProgres

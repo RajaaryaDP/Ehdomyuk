@@ -26,6 +26,7 @@ Partial Class Dashboard
         lblBrandSubtitle = New Label()
         lblBrand = New Label()
         header = New Panel()
+        btnRefresh = New Button()
         lblInfo = New Label()
         lblWelcome = New Label()
         content = New Panel()
@@ -156,6 +157,7 @@ Partial Class Dashboard
         ' 
         header.BackColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
         header.BorderStyle = BorderStyle.Fixed3D
+        header.Controls.Add(btnRefresh)
         header.Controls.Add(lblInfo)
         header.Controls.Add(lblWelcome)
         header.Dock = DockStyle.Top
@@ -163,6 +165,24 @@ Partial Class Dashboard
         header.Name = "header"
         header.Size = New Size(959, 91)
         header.TabIndex = 1
+        ' 
+        ' btnRefresh
+        ' 
+        btnRefresh.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+        btnRefresh.BackColor = Color.FromArgb(CByte(46), CByte(82), CByte(72))
+        btnRefresh.Cursor = Cursors.Hand
+        btnRefresh.FlatAppearance.BorderColor = Color.FromArgb(CByte(190), CByte(205), CByte(198))
+        btnRefresh.FlatAppearance.MouseDownBackColor = Color.FromArgb(CByte(114), CByte(142), CByte(109))
+        btnRefresh.FlatAppearance.MouseOverBackColor = Color.FromArgb(CByte(88), CByte(118), CByte(84))
+        btnRefresh.FlatStyle = FlatStyle.Flat
+        btnRefresh.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
+        btnRefresh.ForeColor = Color.White
+        btnRefresh.Location = New Point(794, 24)
+        btnRefresh.Name = "btnRefresh"
+        btnRefresh.Size = New Size(128, 40)
+        btnRefresh.TabIndex = 2
+        btnRefresh.Text = "Muat ulang"
+        btnRefresh.UseVisualStyleBackColor = False
         ' 
         ' lblInfo
         ' 
@@ -519,6 +539,7 @@ Partial Class Dashboard
     Friend WithEvents btnDashboard As Button
     Friend WithEvents btnLogout As Button
     Friend WithEvents header As Panel
+    Friend WithEvents btnRefresh As Button
     Friend WithEvents lblWelcome As Label
     Friend WithEvents lblInfo As Label
     Friend WithEvents content As Panel

@@ -13,6 +13,8 @@ Public Class AdminDashboard
 
     Private loggingOut As Boolean
     Private loadingProgres As Boolean
+    Private initializingProgresFilter As Boolean
+    Private currentRingkasanProgres As RingkasanProgres
     Private populatingGrids As Boolean
     Private selectedDosenId As Integer?
     Private selectedMkId As Integer?
@@ -32,6 +34,14 @@ Public Class AdminDashboard
         colQTeks.DefaultCellStyle.WrapMode = DataGridViewTriState.True
         dgvPertanyaan.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells
         dgvPertanyaan.DefaultCellStyle.Padding = New Padding(10, 8, 6, 8)
+
+        initializingProgresFilter = True
+        cmbFilterProdi.Items.Add("Semua Prodi")
+        For Each prodi As String In DatabaseHelper.DaftarProdi
+            cmbFilterProdi.Items.Add(prodi)
+        Next
+        cmbFilterProdi.SelectedIndex = 0
+        initializingProgresFilter = False
 
         For Each kode As String In DatabaseHelper.DaftarKompetensi
             cmbPKompetensi.Items.Add(New KompetensiOption(kode))
@@ -86,9 +96,9 @@ Public Class AdminDashboard
         ShowProgresState("Memuat progres EDOM...", showRetry:=False)
 
         Try
-            Dim ringkasan As RingkasanProgres = Await Task.Run(AddressOf DatabaseHelper.GetRingkasanProgres)
-            RenderProgres(ringkasan)
-            lblLastUpdated.Text = $"Diperbarui pukul {DateTime.Now:HH.mm}"
+            currentRingkasanProgres = Await Task.Run(AddressOf DatabaseHelper.GetRingkasanProgres)
+            RenderProgres()
+            lblLastUpdated.Text = $"Diperbarui pukul {DateTime.Now:HH.mm.ss}"
         Catch ex As Exception
             lblProgresSummary.Text = "Progres belum bisa ditampilkan."
             ShowProgresState(DatabaseHelper.DescribeError(ex), showRetry:=True)
@@ -98,10 +108,20 @@ Public Class AdminDashboard
         End Try
     End Function
 
-    Private Sub RenderProgres(ringkasan As RingkasanProgres)
+    Private Sub ProgresFilter_Changed(
+        sender As Object,
+        e As EventArgs
+    ) Handles cmbFilterProdi.SelectedIndexChanged, txtSearchDosen.TextChanged, txtSearchMatkul.TextChanged
+
+        If initializingProgresFilter OrElse loadingProgres OrElse currentRingkasanProgres Is Nothing Then Return
+        RenderProgres()
+    End Sub
+
+    Private Sub RenderProgres()
+        Dim ringkasan As RingkasanProgres = currentRingkasanProgres
         dgvProgres.Rows.Clear()
 
-        If ringkasan.PerMataKuliah.Count = 0 Then
+        If ringkasan Is Nothing OrElse ringkasan.PerMataKuliah.Count = 0 Then
             lblProgresSummary.Text = "Belum ada mata kuliah yang bisa dievaluasi."
             ShowProgresState(
                 "Tambahkan dosen dan mata kuliah lewat menu Dosen & Mata Kuliah. Progres muncul di sini setelah mahasiswa mulai mengisi.",
@@ -115,29 +135,74 @@ Public Class AdminDashboard
             lblProgresSummary.Text = "Belum ada akun mahasiswa, jadi persentase belum bisa dihitung."
         Else
             lblProgresSummary.Text =
-                $"{ringkasan.MahasiswaSelesai} dari {total} mahasiswa sudah menyelesaikan semua evaluasi."
+                $"{ringkasan.MahasiswaSelesai} dari {total} mahasiswa sudah menyelesaikan semua evaluasi di kelasnya."
         End If
 
-        For Each item As ProgresMataKuliah In ringkasan.PerMataKuliah
-            Dim belum As Integer = Math.Max(0, total - item.Sudah)
-            Dim persenText As String = "-"
+        Dim selectedProdi As String = If(cmbFilterProdi.SelectedItem?.ToString(), "Semua Prodi")
+        Dim filterByProdi As Boolean = Not String.IsNullOrWhiteSpace(selectedProdi) AndAlso
+            Not String.Equals(selectedProdi, "Semua Prodi", StringComparison.OrdinalIgnoreCase)
+        Dim dosenQuery As String = txtSearchDosen.Text.Trim()
+        Dim matkulQuery As String = txtSearchMatkul.Text.Trim()
+
+        Dim filtered As List(Of ProgresMataKuliah) = ringkasan.PerMataKuliah.Where(
+            Function(item)
+                If filterByProdi AndAlso Not String.Equals(item.Prodi, selectedProdi, StringComparison.OrdinalIgnoreCase) Then
+                    Return False
+                End If
+                If dosenQuery.Length > 0 AndAlso item.Dosen.IndexOf(dosenQuery, StringComparison.OrdinalIgnoreCase) < 0 Then
+                    Return False
+                End If
+                If matkulQuery.Length > 0 AndAlso item.Nama.IndexOf(matkulQuery, StringComparison.OrdinalIgnoreCase) < 0 Then
+                    Return False
+                End If
+                Return True
+            End Function).ToList()
+
+        Dim isFiltered As Boolean = filterByProdi OrElse dosenQuery.Length > 0 OrElse matkulQuery.Length > 0
+        If isFiltered Then
+            lblProgresHint.Text = $"Menampilkan {filtered.Count} dari {ringkasan.PerMataKuliah.Count} kelas mata kuliah sesuai filter."
+        Else
+            lblProgresHint.Text = "Kelas dengan mahasiswa terdaftar ditampilkan lebih dulu mulai dari progres pengisian paling rendah."
+        End If
+
+        If filtered.Count = 0 Then
+            ShowProgresState("Tidak ada data mata kuliah atau dosen yang cocok dengan filter pencarian.", showRetry:=False)
+            Return
+        End If
+
+        dgvProgres.SuspendLayout()
+        For Each item As ProgresMataKuliah In filtered
+            Dim targetKelas As Integer = item.TotalMahasiswaKelas
+            Dim progresText As String
             Dim persen As Double = 0
 
-            If total > 0 Then
-                persen = item.Sudah / total * 100
-                persenText = $"{persen:0}%"
+            If targetKelas > 0 Then
+                persen = (CDbl(item.Sudah) / targetKelas) * 100.0
+                progresText = $"{item.Sudah} / {targetKelas} ({persen:0}%)"
+            ElseIf item.Sudah > 0 Then
+                progresText = $"{item.Sudah} mengisi"
+            Else
+                progresText = "0 / 0 (0%)"
             End If
 
-            Dim rowIndex As Integer = dgvProgres.Rows.Add(item.Nama, item.Dosen, item.Sudah, belum, persenText)
+            ' Urutan kolom: Matkul - Kelas - Dosen Pengampu - Progress Pengisian
+            Dim rowIndex As Integer = dgvProgres.Rows.Add(item.Nama, item.Kelas, item.Dosen, progresText)
+            Dim cell As DataGridViewCell = dgvProgres.Rows(rowIndex).Cells(colPProgres.Index)
 
-            ' Flag courses where fewer than half the students have filled it in.
-            If total > 0 AndAlso persen < 50 Then
-                Dim cell As DataGridViewCell = dgvProgres.Rows(rowIndex).Cells(colPPersen.Index)
+            If targetKelas = 0 AndAlso item.Sudah = 0 Then
+                cell.Style.ForeColor = MutedColor
+                cell.Style.SelectionForeColor = MutedColor
+            ElseIf targetKelas > 0 AndAlso persen < 50 Then
                 cell.Style.ForeColor = LowProgressColor
                 cell.Style.SelectionForeColor = LowProgressColor
                 cell.Style.Font = New Font(dgvProgres.Font, FontStyle.Bold)
+            ElseIf targetKelas > 0 AndAlso item.Sudah >= targetKelas Then
+                cell.Style.ForeColor = SuccessColor
+                cell.Style.SelectionForeColor = SuccessColor
+                cell.Style.Font = New Font(dgvProgres.Font, FontStyle.Bold)
             End If
         Next
+        dgvProgres.ResumeLayout()
 
         pnlProgresState.Visible = False
         dgvProgres.Visible = True
@@ -169,8 +234,9 @@ Public Class AdminDashboard
         Try
             Dim dosen As List(Of DosenItem) = Await Task.Run(AddressOf DatabaseHelper.GetDosen)
             Dim mataKuliah As List(Of MataKuliahItem) = Await Task.Run(AddressOf DatabaseHelper.GetMataKuliah)
+            Dim daftarKelas As List(Of String) = Await Task.Run(AddressOf DatabaseHelper.GetDaftarKelas)
 
-            RenderKelola(dosen, mataKuliah)
+            RenderKelola(dosen, mataKuliah, daftarKelas)
             pnlDosenForm.Enabled = True
             pnlMkForm.Enabled = True
         Catch ex As Exception
@@ -179,7 +245,7 @@ Public Class AdminDashboard
         End Try
     End Function
 
-    Private Sub RenderKelola(dosen As List(Of DosenItem), mataKuliah As List(Of MataKuliahItem))
+    Private Sub RenderKelola(dosen As List(Of DosenItem), mataKuliah As List(Of MataKuliahItem), daftarKelas As List(Of String))
         populatingGrids = True
 
         dgvDosen.Rows.Clear()
@@ -190,9 +256,15 @@ Public Class AdminDashboard
 
         dgvMk.Rows.Clear()
         For Each item As MataKuliahItem In mataKuliah
-            Dim rowIndex As Integer = dgvMk.Rows.Add(item.Nama, item.DosenNama, item.Ruang)
+            Dim kelasRuang As String = If(String.IsNullOrWhiteSpace(item.Ruang), item.Kelas, $"{item.Kelas} ({item.Ruang})")
+            Dim rowIndex As Integer = dgvMk.Rows.Add(item.Nama, item.DosenNama, kelasRuang)
             dgvMk.Rows(rowIndex).Tag = item
         Next
+
+        cmbMkKelas.Items.Clear()
+        If daftarKelas IsNot Nothing AndAlso daftarKelas.Count > 0 Then
+            cmbMkKelas.Items.AddRange(daftarKelas.Cast(Of Object)().ToArray())
+        End If
 
         cmbMkDosen.Items.Clear()
         cmbMkDosen.Items.AddRange(dosen.ToArray())
@@ -358,6 +430,7 @@ Public Class AdminDashboard
 
         selectedMkId = item.Id
         txtMkNama.Text = item.Nama
+        cmbMkKelas.Text = If(String.Equals(item.Kelas, "-", StringComparison.Ordinal), "", item.Kelas)
         txtMkRuang.Text = item.Ruang
         cmbMkDosen.SelectedItem =
             cmbMkDosen.Items.Cast(Of DosenItem)().FirstOrDefault(Function(d) d.Id = item.DosenId)
@@ -370,10 +443,11 @@ Public Class AdminDashboard
         If Not ValidateMk() Then Return
 
         Dim nama As String = txtMkNama.Text.Trim()
+        Dim kelas As String = cmbMkKelas.Text.Trim()
         Dim ruang As String = txtMkRuang.Text.Trim()
         Dim dosenId As Integer = DirectCast(cmbMkDosen.SelectedItem, DosenItem).Id
 
-        Await RunMkActionAsync(Sub() DatabaseHelper.AddMataKuliah(nama, ruang, dosenId))
+        Await RunMkActionAsync(Sub() DatabaseHelper.AddMataKuliah(nama, kelas, ruang, dosenId))
     End Sub
 
     Private Async Sub btnMkSimpan_Click(sender As Object, e As EventArgs) Handles btnMkSimpan.Click
@@ -381,10 +455,11 @@ Public Class AdminDashboard
 
         Dim id As Integer = selectedMkId.Value
         Dim nama As String = txtMkNama.Text.Trim()
+        Dim kelas As String = cmbMkKelas.Text.Trim()
         Dim ruang As String = txtMkRuang.Text.Trim()
         Dim dosenId As Integer = DirectCast(cmbMkDosen.SelectedItem, DosenItem).Id
 
-        Await RunMkActionAsync(Sub() DatabaseHelper.UpdateMataKuliah(id, nama, ruang, dosenId))
+        Await RunMkActionAsync(Sub() DatabaseHelper.UpdateMataKuliah(id, nama, kelas, ruang, dosenId))
     End Sub
 
     Private Async Sub btnMkHapus_Click(sender As Object, e As EventArgs) Handles btnMkHapus.Click
@@ -406,6 +481,12 @@ Public Class AdminDashboard
         If txtMkNama.Text.Trim().Length = 0 Then
             lblMkError.Text = "Nama mata kuliah belum diisi."
             txtMkNama.Focus()
+            Return False
+        End If
+
+        If cmbMkKelas.Text.Trim().Length = 0 Then
+            lblMkError.Text = "Pilih atau isi kelas mata kuliah (mis. TI 1C, TI 3C, TMD 1A)."
+            cmbMkKelas.Focus()
             Return False
         End If
 
@@ -439,6 +520,8 @@ Public Class AdminDashboard
     Private Sub ClearMkForm()
         selectedMkId = Nothing
         txtMkNama.Clear()
+        cmbMkKelas.SelectedIndex = -1
+        cmbMkKelas.Text = ""
         txtMkRuang.Clear()
         cmbMkDosen.SelectedIndex = -1
         lblMkError.Text = ""

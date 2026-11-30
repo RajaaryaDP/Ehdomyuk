@@ -25,15 +25,23 @@ Partial Class AdminDashboard
         lblBrandSubtitle = New Label()
         lblBrand = New Label()
         pnlProgres = New Panel()
+        pnlProgresFilter = New Panel()
+        tblProgresFilter = New TableLayoutPanel()
+        lblFilterProdi = New Label()
+        cmbFilterProdi = New ComboBox()
+        lblFilterDosen = New Label()
+        txtSearchDosen = New TextBox()
+        lblFilterMatkul = New Label()
+        txtSearchMatkul = New TextBox()
+        pnlProgresSpacer = New Panel()
         pnlProgresState = New Panel()
         btnProgresRetry = New Button()
         lblProgresState = New Label()
         dgvProgres = New DataGridView()
         colPMataKuliah = New DataGridViewTextBoxColumn()
+        colPKelas = New DataGridViewTextBoxColumn()
         colPDosen = New DataGridViewTextBoxColumn()
-        colPSudah = New DataGridViewTextBoxColumn()
-        colPBelum = New DataGridViewTextBoxColumn()
-        colPPersen = New DataGridViewTextBoxColumn()
+        colPProgres = New DataGridViewTextBoxColumn()
         lblProgresHint = New Label()
         pnlProgresHeader = New Panel()
         lblLastUpdated = New Label()
@@ -68,6 +76,8 @@ Partial Class AdminDashboard
         lblMkError = New Label()
         cmbMkDosen = New ComboBox()
         lblMkDosen = New Label()
+        cmbMkKelas = New ComboBox()
+        lblMkKelas = New Label()
         txtMkRuang = New TextBox()
         lblMkRuang = New Label()
         txtMkNama = New TextBox()
@@ -104,6 +114,8 @@ Partial Class AdminDashboard
         CType(dgvPertanyaan, ComponentModel.ISupportInitialize).BeginInit()
         pnlPertanyaanForm.SuspendLayout()
         pnlProgres.SuspendLayout()
+        pnlProgresFilter.SuspendLayout()
+        tblProgresFilter.SuspendLayout()
         pnlProgresState.SuspendLayout()
         CType(dgvProgres, ComponentModel.ISupportInitialize).BeginInit()
         pnlProgresHeader.SuspendLayout()
@@ -246,10 +258,12 @@ Partial Class AdminDashboard
         ' 
         ' pnlProgres
         ' 
-        pnlProgres.AutoScroll = True
+        pnlProgres.AutoScroll = False
         pnlProgres.BackColor = Color.FromArgb(CByte(250), CByte(248), CByte(243))
-        pnlProgres.Controls.Add(pnlProgresState)
         pnlProgres.Controls.Add(dgvProgres)
+        pnlProgres.Controls.Add(pnlProgresState)
+        pnlProgres.Controls.Add(pnlProgresSpacer)
+        pnlProgres.Controls.Add(pnlProgresFilter)
         pnlProgres.Controls.Add(lblProgresHint)
         pnlProgres.Controls.Add(pnlProgresHeader)
         pnlProgres.Dock = DockStyle.Fill
@@ -258,6 +272,118 @@ Partial Class AdminDashboard
         pnlProgres.Padding = New Padding(40, 33, 40, 33)
         pnlProgres.Size = New Size(1193, 960)
         pnlProgres.TabIndex = 1
+        '
+        ' pnlProgresFilter
+        '
+        pnlProgresFilter.BackColor = Color.White
+        pnlProgresFilter.Controls.Add(tblProgresFilter)
+        pnlProgresFilter.Dock = DockStyle.Top
+        pnlProgresFilter.Location = New Point(40, 179)
+        pnlProgresFilter.Name = "pnlProgresFilter"
+        pnlProgresFilter.Padding = New Padding(16, 12, 16, 12)
+        pnlProgresFilter.Size = New Size(1113, 84)
+        pnlProgresFilter.TabIndex = 2
+        '
+        ' tblProgresFilter
+        '
+        tblProgresFilter.ColumnCount = 3
+        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 22.0F))
+        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 39.0F))
+        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 39.0F))
+        tblProgresFilter.Controls.Add(lblFilterProdi, 0, 0)
+        tblProgresFilter.Controls.Add(cmbFilterProdi, 0, 1)
+        tblProgresFilter.Controls.Add(lblFilterDosen, 1, 0)
+        tblProgresFilter.Controls.Add(txtSearchDosen, 1, 1)
+        tblProgresFilter.Controls.Add(lblFilterMatkul, 2, 0)
+        tblProgresFilter.Controls.Add(txtSearchMatkul, 2, 1)
+        tblProgresFilter.Dock = DockStyle.Fill
+        tblProgresFilter.Location = New Point(16, 12)
+        tblProgresFilter.Name = "tblProgresFilter"
+        tblProgresFilter.RowCount = 2
+        tblProgresFilter.RowStyles.Add(New RowStyle(SizeType.Absolute, 22.0F))
+        tblProgresFilter.RowStyles.Add(New RowStyle(SizeType.Absolute, 38.0F))
+        tblProgresFilter.Size = New Size(1081, 60)
+        tblProgresFilter.TabIndex = 0
+        '
+        ' lblFilterProdi
+        '
+        lblFilterProdi.AutoSize = True
+        lblFilterProdi.Font = New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold)
+        lblFilterProdi.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
+        lblFilterProdi.Location = New Point(0, 0)
+        lblFilterProdi.Margin = New Padding(0, 0, 12, 0)
+        lblFilterProdi.Name = "lblFilterProdi"
+        lblFilterProdi.Size = New Size(98, 20)
+        lblFilterProdi.TabIndex = 0
+        lblFilterProdi.Text = "Program Studi"
+        '
+        ' cmbFilterProdi
+        '
+        cmbFilterProdi.Cursor = Cursors.Hand
+        cmbFilterProdi.Dock = DockStyle.Fill
+        cmbFilterProdi.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbFilterProdi.Font = New Font("Segoe UI", 10.0F)
+        cmbFilterProdi.FormattingEnabled = True
+        cmbFilterProdi.Location = New Point(0, 24)
+        cmbFilterProdi.Margin = New Padding(0, 2, 14, 0)
+        cmbFilterProdi.Name = "cmbFilterProdi"
+        cmbFilterProdi.Size = New Size(223, 31)
+        cmbFilterProdi.TabIndex = 1
+        '
+        ' lblFilterDosen
+        '
+        lblFilterDosen.AutoSize = True
+        lblFilterDosen.Font = New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold)
+        lblFilterDosen.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
+        lblFilterDosen.Location = New Point(237, 0)
+        lblFilterDosen.Margin = New Padding(0, 0, 12, 0)
+        lblFilterDosen.Name = "lblFilterDosen"
+        lblFilterDosen.Size = New Size(115, 20)
+        lblFilterDosen.TabIndex = 2
+        lblFilterDosen.Text = "Cari Nama Dosen"
+        '
+        ' txtSearchDosen
+        '
+        txtSearchDosen.Dock = DockStyle.Fill
+        txtSearchDosen.Font = New Font("Segoe UI", 10.0F)
+        txtSearchDosen.Location = New Point(237, 24)
+        txtSearchDosen.Margin = New Padding(0, 2, 14, 0)
+        txtSearchDosen.Name = "txtSearchDosen"
+        txtSearchDosen.PlaceholderText = "Ketik nama dosen..."
+        txtSearchDosen.Size = New Size(407, 30)
+        txtSearchDosen.TabIndex = 3
+        '
+        ' lblFilterMatkul
+        '
+        lblFilterMatkul.AutoSize = True
+        lblFilterMatkul.Font = New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold)
+        lblFilterMatkul.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
+        lblFilterMatkul.Location = New Point(658, 0)
+        lblFilterMatkul.Margin = New Padding(0)
+        lblFilterMatkul.Name = "lblFilterMatkul"
+        lblFilterMatkul.Size = New Size(115, 20)
+        lblFilterMatkul.TabIndex = 4
+        lblFilterMatkul.Text = "Cari Mata Kuliah"
+        '
+        ' txtSearchMatkul
+        '
+        txtSearchMatkul.Dock = DockStyle.Fill
+        txtSearchMatkul.Font = New Font("Segoe UI", 10.0F)
+        txtSearchMatkul.Location = New Point(658, 24)
+        txtSearchMatkul.Margin = New Padding(0, 2, 0, 0)
+        txtSearchMatkul.Name = "txtSearchMatkul"
+        txtSearchMatkul.PlaceholderText = "Ketik nama mata kuliah..."
+        txtSearchMatkul.Size = New Size(423, 30)
+        txtSearchMatkul.TabIndex = 5
+        '
+        ' pnlProgresSpacer
+        '
+        pnlProgresSpacer.BackColor = Color.Transparent
+        pnlProgresSpacer.Dock = DockStyle.Top
+        pnlProgresSpacer.Location = New Point(40, 263)
+        pnlProgresSpacer.Name = "pnlProgresSpacer"
+        pnlProgresSpacer.Size = New Size(1113, 14)
+        pnlProgresSpacer.TabIndex = 3
         ' 
         ' pnlProgresState
         ' 
@@ -265,10 +391,10 @@ Partial Class AdminDashboard
         pnlProgresState.Controls.Add(btnProgresRetry)
         pnlProgresState.Controls.Add(lblProgresState)
         pnlProgresState.Dock = DockStyle.Top
-        pnlProgresState.Location = New Point(40, 619)
+        pnlProgresState.Location = New Point(40, 277)
         pnlProgresState.Name = "pnlProgresState"
         pnlProgresState.Size = New Size(1113, 124)
-        pnlProgresState.TabIndex = 3
+        pnlProgresState.TabIndex = 4
         ' 
         ' btnProgresRetry
         ' 
@@ -300,54 +426,46 @@ Partial Class AdminDashboard
         ' 
         ' dgvProgres
         ' 
-        dgvProgres.Columns.AddRange(New DataGridViewColumn() {colPMataKuliah, colPDosen, colPSudah, colPBelum, colPPersen})
-        dgvProgres.Dock = DockStyle.Top
-        dgvProgres.Location = New Point(40, 179)
+        dgvProgres.Columns.AddRange(New DataGridViewColumn() {colPMataKuliah, colPKelas, colPDosen, colPProgres})
+        dgvProgres.Dock = DockStyle.Fill
+        dgvProgres.Location = New Point(40, 277)
         dgvProgres.Name = "dgvProgres"
         dgvProgres.RowHeadersWidth = 51
-        dgvProgres.Size = New Size(1113, 440)
-        dgvProgres.TabIndex = 2
+        dgvProgres.Size = New Size(1113, 650)
+        dgvProgres.TabIndex = 5
         dgvProgres.Visible = False
         ' 
         ' colPMataKuliah
         ' 
-        colPMataKuliah.FillWeight = 30.0F
-        colPMataKuliah.HeaderText = "Mata kuliah"
+        colPMataKuliah.FillWeight = 34.0F
+        colPMataKuliah.HeaderText = "Mata Kuliah"
         colPMataKuliah.MinimumWidth = 6
         colPMataKuliah.Name = "colPMataKuliah"
         colPMataKuliah.ReadOnly = True
         ' 
+        ' colPKelas
+        ' 
+        colPKelas.FillWeight = 16.0F
+        colPKelas.HeaderText = "Kelas"
+        colPKelas.MinimumWidth = 6
+        colPKelas.Name = "colPKelas"
+        colPKelas.ReadOnly = True
+        ' 
         ' colPDosen
         ' 
         colPDosen.FillWeight = 28.0F
-        colPDosen.HeaderText = "Dosen pengampu"
+        colPDosen.HeaderText = "Dosen Pengampu"
         colPDosen.MinimumWidth = 6
         colPDosen.Name = "colPDosen"
         colPDosen.ReadOnly = True
         ' 
-        ' colPSudah
+        ' colPProgres
         ' 
-        colPSudah.FillWeight = 14.0F
-        colPSudah.HeaderText = "Sudah mengisi"
-        colPSudah.MinimumWidth = 6
-        colPSudah.Name = "colPSudah"
-        colPSudah.ReadOnly = True
-        ' 
-        ' colPBelum
-        ' 
-        colPBelum.FillWeight = 14.0F
-        colPBelum.HeaderText = "Belum mengisi"
-        colPBelum.MinimumWidth = 6
-        colPBelum.Name = "colPBelum"
-        colPBelum.ReadOnly = True
-        ' 
-        ' colPPersen
-        ' 
-        colPPersen.FillWeight = 14.0F
-        colPPersen.HeaderText = "Persentase"
-        colPPersen.MinimumWidth = 6
-        colPPersen.Name = "colPPersen"
-        colPPersen.ReadOnly = True
+        colPProgres.FillWeight = 22.0F
+        colPProgres.HeaderText = "Progress Pengisian"
+        colPProgres.MinimumWidth = 6
+        colPProgres.Name = "colPProgres"
+        colPProgres.ReadOnly = True
         ' 
         ' lblProgresHint
         ' 
@@ -662,8 +780,8 @@ Partial Class AdminDashboard
         ' 
         ' colMRuang
         ' 
-        colMRuang.FillWeight = 20.0F
-        colMRuang.HeaderText = "Ruang"
+        colMRuang.FillWeight = 22.0F
+        colMRuang.HeaderText = "Kelas / Ruang"
         colMRuang.MinimumWidth = 6
         colMRuang.Name = "colMRuang"
         colMRuang.ReadOnly = True
@@ -676,6 +794,8 @@ Partial Class AdminDashboard
         pnlMkForm.Controls.Add(lblMkError)
         pnlMkForm.Controls.Add(cmbMkDosen)
         pnlMkForm.Controls.Add(lblMkDosen)
+        pnlMkForm.Controls.Add(cmbMkKelas)
+        pnlMkForm.Controls.Add(lblMkKelas)
         pnlMkForm.Controls.Add(txtMkRuang)
         pnlMkForm.Controls.Add(lblMkRuang)
         pnlMkForm.Controls.Add(txtMkNama)
@@ -752,40 +872,64 @@ Partial Class AdminDashboard
         cmbMkDosen.DropDownStyle = ComboBoxStyle.DropDownList
         cmbMkDosen.Font = New Font("Segoe UI", 10.0F)
         cmbMkDosen.FormattingEnabled = True
-        cmbMkDosen.Location = New Point(166, 86)
+        cmbMkDosen.Location = New Point(288, 86)
         cmbMkDosen.Name = "cmbMkDosen"
-        cmbMkDosen.Size = New Size(395, 31)
-        cmbMkDosen.TabIndex = 5
+        cmbMkDosen.Size = New Size(273, 31)
+        cmbMkDosen.TabIndex = 7
         ' 
         ' lblMkDosen
         ' 
         lblMkDosen.AutoSize = True
         lblMkDosen.Font = New Font("Segoe UI", 9.0F)
         lblMkDosen.ForeColor = Color.FromArgb(CByte(73), CByte(80), CByte(87))
-        lblMkDosen.Location = New Point(166, 62)
+        lblMkDosen.Location = New Point(288, 62)
         lblMkDosen.Name = "lblMkDosen"
         lblMkDosen.Size = New Size(119, 20)
-        lblMkDosen.TabIndex = 4
+        lblMkDosen.TabIndex = 6
         lblMkDosen.Text = "Dosen pengampu"
+        ' 
+        ' cmbMkKelas
+        ' 
+        cmbMkKelas.AutoCompleteMode = AutoCompleteMode.SuggestAppend
+        cmbMkKelas.AutoCompleteSource = AutoCompleteSource.ListItems
+        cmbMkKelas.DropDownStyle = ComboBoxStyle.DropDown
+        cmbMkKelas.Font = New Font("Segoe UI", 10.0F)
+        cmbMkKelas.FormattingEnabled = True
+        cmbMkKelas.Location = New Point(0, 86)
+        cmbMkKelas.MaxLength = 30
+        cmbMkKelas.Name = "cmbMkKelas"
+        cmbMkKelas.Size = New Size(140, 31)
+        cmbMkKelas.TabIndex = 3
+        ' 
+        ' lblMkKelas
+        ' 
+        lblMkKelas.AutoSize = True
+        lblMkKelas.Font = New Font("Segoe UI", 9.0F)
+        lblMkKelas.ForeColor = Color.FromArgb(CByte(73), CByte(80), CByte(87))
+        lblMkKelas.Location = New Point(0, 62)
+        lblMkKelas.Name = "lblMkKelas"
+        lblMkKelas.Size = New Size(45, 20)
+        lblMkKelas.TabIndex = 2
+        lblMkKelas.Text = "Kelas"
         ' 
         ' txtMkRuang
         ' 
         txtMkRuang.Font = New Font("Segoe UI", 10.0F)
-        txtMkRuang.Location = New Point(0, 86)
+        txtMkRuang.Location = New Point(152, 86)
         txtMkRuang.MaxLength = 20
         txtMkRuang.Name = "txtMkRuang"
-        txtMkRuang.Size = New Size(150, 30)
-        txtMkRuang.TabIndex = 3
+        txtMkRuang.Size = New Size(124, 30)
+        txtMkRuang.TabIndex = 5
         ' 
         ' lblMkRuang
         ' 
         lblMkRuang.AutoSize = True
         lblMkRuang.Font = New Font("Segoe UI", 9.0F)
         lblMkRuang.ForeColor = Color.FromArgb(CByte(73), CByte(80), CByte(87))
-        lblMkRuang.Location = New Point(0, 62)
+        lblMkRuang.Location = New Point(152, 62)
         lblMkRuang.Name = "lblMkRuang"
         lblMkRuang.Size = New Size(118, 20)
-        lblMkRuang.TabIndex = 2
+        lblMkRuang.TabIndex = 4
         lblMkRuang.Text = "Ruang (opsional)"
         ' 
         ' txtMkNama
@@ -1123,6 +1267,9 @@ Partial Class AdminDashboard
         sidebar.ResumeLayout(False)
         sidebar.PerformLayout()
         pnlProgres.ResumeLayout(False)
+        pnlProgresFilter.ResumeLayout(False)
+        tblProgresFilter.ResumeLayout(False)
+        tblProgresFilter.PerformLayout()
         pnlProgresState.ResumeLayout(False)
         CType(dgvProgres, ComponentModel.ISupportInitialize).EndInit()
         pnlProgresHeader.ResumeLayout(False)
@@ -1160,12 +1307,20 @@ Partial Class AdminDashboard
     Friend WithEvents btnRefresh As Button
     Friend WithEvents lblLastUpdated As Label
     Friend WithEvents lblProgresHint As Label
+    Friend WithEvents pnlProgresFilter As Panel
+    Friend WithEvents tblProgresFilter As TableLayoutPanel
+    Friend WithEvents lblFilterProdi As Label
+    Friend WithEvents cmbFilterProdi As ComboBox
+    Friend WithEvents lblFilterDosen As Label
+    Friend WithEvents txtSearchDosen As TextBox
+    Friend WithEvents lblFilterMatkul As Label
+    Friend WithEvents txtSearchMatkul As TextBox
+    Friend WithEvents pnlProgresSpacer As Panel
     Friend WithEvents dgvProgres As DataGridView
     Friend WithEvents colPMataKuliah As DataGridViewTextBoxColumn
+    Friend WithEvents colPKelas As DataGridViewTextBoxColumn
     Friend WithEvents colPDosen As DataGridViewTextBoxColumn
-    Friend WithEvents colPSudah As DataGridViewTextBoxColumn
-    Friend WithEvents colPBelum As DataGridViewTextBoxColumn
-    Friend WithEvents colPPersen As DataGridViewTextBoxColumn
+    Friend WithEvents colPProgres As DataGridViewTextBoxColumn
     Friend WithEvents pnlProgresState As Panel
     Friend WithEvents lblProgresState As Label
     Friend WithEvents btnProgresRetry As Button
@@ -1192,6 +1347,8 @@ Partial Class AdminDashboard
     Friend WithEvents pnlMkForm As Panel
     Friend WithEvents lblMkNama As Label
     Friend WithEvents txtMkNama As TextBox
+    Friend WithEvents lblMkKelas As Label
+    Friend WithEvents cmbMkKelas As ComboBox
     Friend WithEvents lblMkRuang As Label
     Friend WithEvents txtMkRuang As TextBox
     Friend WithEvents lblMkDosen As Label

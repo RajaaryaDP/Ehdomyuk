@@ -11,6 +11,8 @@ Public Class Dashboard
 
     Private loggingOut As Boolean
     Private navigating As Boolean
+    Private loadingData As Boolean
+    Private currentKelas As String = "TI 3C"
 
     Public Sub New()
         InitializeComponent()
@@ -21,38 +23,31 @@ Public Class Dashboard
         e As EventArgs
     ) Handles MyBase.Load
 
-        For Each card As Panel In {
-    cardIpk,
-    cardSemester,
-    cardCourse
-}
+        For Each card As Panel In {cardIpk, cardSemester, cardCourse}
             AddHandler card.Paint,
-    Sub(paintSender As Object, paintArgs As PaintEventArgs)
-        Using borderPen As New Pen(Color.FromArgb(190, 205, 198), 2)
-            paintArgs.Graphics.DrawRectangle(
-                borderPen,
-                0,
-                0,
-                card.Width - 1,
-                card.Height - 1
-            )
-        End Using
-    End Sub
+                Sub(paintSender As Object, paintArgs As PaintEventArgs)
+                    Using borderPen As New Pen(Color.FromArgb(190, 205, 198), 2)
+                        paintArgs.Graphics.DrawRectangle(
+                            borderPen,
+                            0,
+                            0,
+                            card.Width - 1,
+                            card.Height - 1
+                        )
+                    End Using
+                End Sub
         Next
 
         lblAnnouncement.BorderStyle = BorderStyle.FixedSingle
         lblAnnouncement.Padding = New Padding(12)
 
-        ' Tampilan tabel evaluasi
         dgvSchedule.RowTemplate.Height = 38
         dgvSchedule.ColumnHeadersHeight = 40
         dgvSchedule.RowHeadersVisible = False
         dgvSchedule.BorderStyle = BorderStyle.None
         dgvSchedule.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal
         dgvSchedule.GridColor = Color.FromArgb(230, 234, 230)
-
-        dgvSchedule.AlternatingRowsDefaultCellStyle.BackColor =
-    Color.FromArgb(248, 250, 248)
+        dgvSchedule.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 248)
 
         If String.IsNullOrWhiteSpace(Username) Then
             Username = "Mahasiswa"
@@ -61,45 +56,45 @@ Public Class Dashboard
         lblWelcome.Text = $"Selamat datang, {Username}"
         SetActiveMenuButton(btnDashboard)
 
-        dgvSchedule.Rows.Clear()
+        Await RefreshDashboardAsync()
+    End Sub
+
+    Public Async Function RefreshDashboardAsync() As Task
+        If loadingData Then Return
+        loadingData = True
+        btnRefresh.Enabled = False
 
         Try
             Dim profil As UserProfilItem =
-        Await Task.Run(Function() DatabaseHelper.GetUserProfil(Username))
+                Await Task.Run(Function() DatabaseHelper.GetUserProfil(Username))
 
             Dim displayName As String =
-        If(String.IsNullOrWhiteSpace(profil.Nama), Username, profil.Nama)
+                If(String.IsNullOrWhiteSpace(profil.Nama), Username, profil.Nama)
+            currentKelas = If(String.IsNullOrWhiteSpace(profil.Kelas), "TI 3C", profil.Kelas)
 
             lblWelcome.Text = $"Selamat datang, {displayName}"
-
             lblInfo.Text =
-        $"NIM: {Username}  |  Kelas: {profil.Kelas}  |  Ringkasan evaluasi dosen"
+                $"NIM: {Username}  |  Kelas: {currentKelas}  |  Diperbarui pukul {DateTime.Now:HH.mm.ss}"
 
             Await LoadEdomDashboardAsync()
-
         Catch ex As Exception
             dgvSchedule.Rows.Clear()
-
-            lblIpkValue.Text = "—"
-            lblSemesterValue.Text = "—"
-            lblCourseValue.Text = "—"
+            lblIpkValue.Text = "-"
+            lblSemesterValue.Text = "-"
+            lblCourseValue.Text = "-"
 
             MessageBox.Show(
-        "Gagal memuat dashboard: " & ex.Message,
-        "Informasi",
-        MessageBoxButtons.OK,
-        MessageBoxIcon.Warning
-    )
+                "Gagal memuat dashboard: " & ex.Message,
+                "Informasi",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning
+            )
+        Finally
+            loadingData = False
+            btnRefresh.Enabled = True
+            dgvSchedule.ClearSelection()
         End Try
-
-        dgvSchedule.ClearSelection()
-
-        dgvSchedule.ClearSelection()
-    End Sub
-
-    Private Sub LoadFallbackSchedule()
-        dgvSchedule.Rows.Clear()
-    End Sub
+    End Function
 
     Public Sub SetActiveMenuButton(activeButton As Button)
         navigating = False
@@ -107,12 +102,21 @@ Public Class Dashboard
         Button1.BackColor = If(activeButton Is Button1, ActiveMenuColor, InactiveMenuColor)
     End Sub
 
-    Private Sub btnDashboard_Click(
+    Private Async Sub btnDashboard_Click(
         sender As Object,
         e As EventArgs
     ) Handles btnDashboard.Click
 
         SetActiveMenuButton(btnDashboard)
+        Await RefreshDashboardAsync()
+    End Sub
+
+    Private Async Sub btnRefresh_Click(
+        sender As Object,
+        e As EventArgs
+    ) Handles btnRefresh.Click
+
+        Await RefreshDashboardAsync()
     End Sub
 
     Private Sub Button1_Click(
@@ -187,7 +191,6 @@ Public Class Dashboard
         Dim totalBelumDiisi As Integer = 0
 
         For Each item As EdomMahasiswaItem In items
-
             If Not item.MataKuliahId.HasValue Then
                 Continue For
             End If
@@ -208,7 +211,6 @@ Public Class Dashboard
 
                 dgvSchedule.Rows(rowIndex).Tag = item
             End If
-
         Next
 
         lblIpkValue.Text = totalTersedia.ToString()
@@ -219,9 +221,9 @@ Public Class Dashboard
     End Function
 
     Private Async Sub dgvSchedule_CellClick(
-    sender As Object,
-    e As DataGridViewCellEventArgs
-) Handles dgvSchedule.CellClick
+        sender As Object,
+        e As DataGridViewCellEventArgs
+    ) Handles dgvSchedule.CellClick
 
         If e.RowIndex < 0 OrElse e.ColumnIndex <> 3 Then Return
 
@@ -232,10 +234,10 @@ Public Class Dashboard
 
         Using dlg As New FormEvaluasiEdom(Username, item)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
-                Await LoadEdomDashboardAsync()
+                Await RefreshDashboardAsync()
             End If
         End Using
-
     End Sub
 
 End Class
+

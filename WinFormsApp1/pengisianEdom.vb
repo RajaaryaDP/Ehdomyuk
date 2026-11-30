@@ -232,7 +232,7 @@ Public Class pengisianEdom
         Button1.BackColor = If(activeButton Is Button1, ActiveMenuColor, InactiveMenuColor)
     End Sub
 
-    Private Sub btnDashboard_Click(
+    Private Async Sub btnDashboard_Click(
         sender As Object,
         e As EventArgs
     ) Handles btnDashboard.Click
@@ -240,12 +240,14 @@ Public Class pengisianEdom
         SetActiveMenuButton(btnDashboard)
         navigatingBack = True
 
+        Dim refreshTask As Task = Nothing
         If DashboardForm IsNot Nothing Then
             DashboardForm.Location = Location
             DashboardForm.Size = Size
             DashboardForm.WindowState = WindowState
             DashboardForm.SetActiveMenuButton(DashboardForm.btnDashboard)
             DashboardForm.Show()
+            refreshTask = DashboardForm.RefreshDashboardAsync()
         Else
             Dim dash As New Dashboard With {
                 .Username = Username,
@@ -259,6 +261,9 @@ Public Class pengisianEdom
         End If
 
         Close()
+        If refreshTask IsNot Nothing Then
+            Await refreshTask
+        End If
     End Sub
 
     Private Sub Button1_Click(

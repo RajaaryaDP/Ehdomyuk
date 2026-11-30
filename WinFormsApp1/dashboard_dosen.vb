@@ -63,7 +63,7 @@ Public Class dashboard_dosen
         End Try
     End Function
 
-    Private Sub PopulateDropdownMataKuliah()
+    Private Sub PopulateDropdownMataKuliah(Optional preserveKelas As String = Nothing)
         isFiltering = True
         cmbMataKuliah.Items.Clear()
 
@@ -77,20 +77,25 @@ Public Class dashboard_dosen
         ' Tambahkan daftar kelas yang diajar oleh dosen
         Dim daftarKelas As List(Of String) = currentMataKuliahList _
             .Select(Function(mk) If(mk.Kelas, "").Trim()) _
-            .Where(Function(k) Not String.IsNullOrEmpty(k)) _
+            .Where(Function(k) Not String.IsNullOrEmpty(k) AndAlso k <> "-") _
             .Distinct(StringComparer.OrdinalIgnoreCase) _
             .OrderBy(Function(k) k, StringComparer.OrdinalIgnoreCase) _
             .ToList()
 
+        Dim targetIndex As Integer = 0
         For Each k In daftarKelas
-            cmbMataKuliah.Items.Add(New MataKuliahComboItem With {
+            Dim addedIdx As Integer = cmbMataKuliah.Items.Add(New MataKuliahComboItem With {
                 .Id = 0,
                 .Kelas = k,
                 .DisplayText = k
             })
+            If Not String.IsNullOrWhiteSpace(preserveKelas) AndAlso
+               String.Equals(k, preserveKelas, StringComparison.OrdinalIgnoreCase) Then
+                targetIndex = addedIdx
+            End If
         Next
 
-        cmbMataKuliah.SelectedIndex = 0
+        cmbMataKuliah.SelectedIndex = targetIndex
         isFiltering = False
     End Sub
 
@@ -102,7 +107,7 @@ Public Class dashboard_dosen
         Try
             Dim stats As DosenEdomStatistik = Await Task.Run(Function() DatabaseHelper.GetStatistikEdomDosen(currentDosen.Id, kelasFilter))
             RenderStatistik(stats, kelasFilter)
-            lblLastUpdated.Text = $"Diperbarui pukul {DateTime.Now:HH.mm}"
+            lblLastUpdated.Text = $"Diperbarui pukul {DateTime.Now:HH.mm.ss}"
             HideState()
         Catch ex As Exception
             ShowState(DatabaseHelper.DescribeError(ex), showRetry:=True)
@@ -222,8 +227,24 @@ Public Class dashboard_dosen
     End Sub
 
     Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
+        If loadingData Then Return
+
         Dim selected = TryCast(cmbMataKuliah.SelectedItem, MataKuliahComboItem)
-        Dim kelasFilter As String = If(selected IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(selected.Kelas), selected.Kelas, Nothing)
+        Dim previousKelas As String = If(selected IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(selected.Kelas), selected.Kelas, Nothing)
+
+        If currentDosen Is Nothing Then
+            Await LoadDashboardAsync()
+            Return
+        End If
+
+        Try
+            currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(currentDosen.Id))
+            PopulateDropdownMataKuliah(previousKelas)
+        Catch
+        End Try
+
+        Dim currentSelected = TryCast(cmbMataKuliah.SelectedItem, MataKuliahComboItem)
+        Dim kelasFilter As String = If(currentSelected IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(currentSelected.Kelas), currentSelected.Kelas, Nothing)
         Await LoadStatistikAsync(kelasFilter)
     End Sub
 
