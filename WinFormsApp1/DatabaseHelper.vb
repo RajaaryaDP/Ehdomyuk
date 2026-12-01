@@ -411,6 +411,18 @@ Public Module DatabaseHelper
                 Next
             End Using
         End If
+
+        ' Merapikan butir yang terlanjur bernomor di luar kelompok kompetensinya
+        ' (mis. butir Pedagogik di nomor paling akhir). Tidak mengubah apa pun jika sudah rapi.
+        Using tx As MySqlTransaction = connection.BeginTransaction()
+            Try
+                UrutkanUlangNomorPertanyaan(connection, tx)
+                tx.Commit()
+            Catch
+                tx.Rollback()
+                Throw
+            End Try
+        End Using
     End Sub
 
     Private Function GetIntColumnType(connection As MySqlConnection, table As String, column As String) As String
@@ -1666,9 +1678,17 @@ Public Module DatabaseHelper
 
     ' ---------- Dosen: Statistik Hasil Pengisian EDOM (Berbasis Kelas) ----------
 
-    Public Function GetStatistikEdomDosen(dosenId As Integer, Optional kelasFilter As String = Nothing) As DosenEdomStatistik
+    ' kelasFilter / mataKuliahFilter kosong = tanpa filter. mataKuliahFilter berisi nama mata kuliah,
+    ' karena satu mata kuliah bisa diajar dosen yang sama di beberapa kelas.
+    Public Function GetStatistikEdomDosen(
+        dosenId As Integer,
+        Optional kelasFilter As String = Nothing,
+        Optional mataKuliahFilter As String = Nothing
+    ) As DosenEdomStatistik
+
         Dim stats As New DosenEdomStatistik
         Dim filterKelas As String = If(kelasFilter, "").Trim()
+        Dim filterMk As String = If(mataKuliahFilter, "").Trim()
 
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
@@ -1743,18 +1763,23 @@ Public Module DatabaseHelper
                 End Using
             End Using
 
-            If Not String.IsNullOrEmpty(filterKelas) Then
-                ' Filter spesifik 1 kelas (mis. TI 3C)
-                Dim mkDiKelas = stats.PerMataKuliah.Where(
-                    Function(m) String.Equals(m.Kelas, filterKelas, StringComparison.OrdinalIgnoreCase)
-                ).ToList()
+            ' Mata kuliah yang masuk cakupan filter (kosong = semua). Statistik dihitung dari id-id ini,
+            ' jadi filter Mata Kuliah dan Kelas bisa dipakai sendiri-sendiri maupun bersamaan.
+            Dim terpilih As List(Of DosenMkStatistik) = stats.PerMataKuliah.Where(
+                Function(m) (filterKelas.Length = 0 OrElse String.Equals(m.Kelas, filterKelas, StringComparison.OrdinalIgnoreCase)) AndAlso
+                            (filterMk.Length = 0 OrElse String.Equals(If(m.Nama, "").Trim(), filterMk, StringComparison.OrdinalIgnoreCase))
+            ).ToList()
 
-                stats.TotalMahasiswa = mkDiKelas.Sum(Function(m) m.TotalMahasiswa)
-                stats.SudahMengisi = mkDiKelas.Sum(Function(m) m.Sudah)
-                stats.BelumMengisi = Math.Max(0, stats.TotalMahasiswa - stats.SudahMengisi)
-                stats.Persentase = If(stats.TotalMahasiswa > 0, Math.Round((CDbl(stats.SudahMengisi) / stats.TotalMahasiswa) * 100, 1), 0)
+            stats.TotalMahasiswa = terpilih.Sum(Function(m) m.TotalMahasiswa)
+            stats.SudahMengisi = terpilih.Sum(Function(m) m.Sudah)
+            stats.BelumMengisi = Math.Max(0, stats.TotalMahasiswa - stats.SudahMengisi)
+            stats.Persentase = If(stats.TotalMahasiswa > 0, Math.Round((CDbl(stats.SudahMengisi) / stats.TotalMahasiswa) * 100, 1), 0)
 
-                Const avgScoreQuery As String =
+            If terpilih.Count > 0 Then
+                ' Isinya hanya angka id dari database, jadi aman dirangkai langsung ke query.
+                Dim daftarId As String = String.Join(",", terpilih.Select(Function(m) m.Id.ToString(CultureInfo.InvariantCulture)))
+
+                Dim avgScoreQuery As String =
                     "SELECT " &
                     "  COALESCE(AVG(p.nilai_rata_rata), 0) AS avg_total, " &
                     "  COALESCE(AVG(p.skor_pedagogik), 0) AS avg_pedagogik, " &
@@ -1762,13 +1787,9 @@ Public Module DatabaseHelper
                     "  COALESCE(AVG(p.skor_kepribadian), 0) AS avg_kepribadian, " &
                     "  COALESCE(AVG(p.skor_sosial), 0) AS avg_sosial " &
                     "FROM edom_pengisian p " &
-                    "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
-                    "WHERE mk.dosen_id = @dosenId " &
-                    "  AND LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas)"
+                    $"WHERE p.mata_kuliah_id IN ({daftarId})"
 
                 Using cmd As New MySqlCommand(avgScoreQuery, connection)
-                    cmd.Parameters.AddWithValue("@dosenId", dosenId)
-                    cmd.Parameters.AddWithValue("@kelas", filterKelas)
                     Using reader As MySqlDataReader = cmd.ExecuteReader()
                         If reader.Read() Then
                             stats.RataRataSkor = Math.Round(Convert.ToDouble(reader("avg_total")), 2)
@@ -1780,7 +1801,7 @@ Public Module DatabaseHelper
                     End Using
                 End Using
 
-                Const feedbackQuery As String =
+                Dim feedbackQuery As String =
                     "SELECT p.id, p.username, mk.nama AS mata_kuliah, " &
                     "COALESCE(NULLIF(TRIM(mk.kelas), ''), NULLIF(TRIM(u.kelas), ''), '-') AS kelas, " &
                     "p.diisi_pada, " &
@@ -1793,83 +1814,10 @@ Public Module DatabaseHelper
                     "FROM edom_pengisian p " &
                     "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
                     "LEFT JOIN users u ON u.username = p.username " &
-                    "WHERE mk.dosen_id = @dosenId " &
-                    "  AND LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas) " &
+                    $"WHERE p.mata_kuliah_id IN ({daftarId}) " &
                     "ORDER BY p.diisi_pada DESC"
 
                 Using cmd As New MySqlCommand(feedbackQuery, connection)
-                    cmd.Parameters.AddWithValue("@dosenId", dosenId)
-                    cmd.Parameters.AddWithValue("@kelas", filterKelas)
-                    Using reader As MySqlDataReader = cmd.ExecuteReader()
-                        While reader.Read()
-                            stats.DaftarFeedback.Add(New EdomFeedbackItem With {
-                                .Id = reader.GetInt32("id"),
-                                .Username = reader.GetString("username"),
-                                .Kelas = reader.GetString("kelas"),
-                                .MataKuliah = reader.GetString("mata_kuliah"),
-                                .DiisiPada = reader.GetDateTime("diisi_pada"),
-                                .NilaiRataRata = Math.Round(Convert.ToDouble(reader("nilai_rata_rata")), 2),
-                                .SkorPedagogik = Math.Round(Convert.ToDouble(reader("skor_pedagogik")), 2),
-                                .SkorProfesional = Math.Round(Convert.ToDouble(reader("skor_profesional")), 2),
-                                .SkorKepribadian = Math.Round(Convert.ToDouble(reader("skor_kepribadian")), 2),
-                                .SkorSosial = Math.Round(Convert.ToDouble(reader("skor_sosial")), 2),
-                                .Saran = If(reader.IsDBNull(reader.GetOrdinal("saran")), "", reader.GetString("saran"))
-                            })
-                        End While
-                    End Using
-                End Using
-            Else
-                ' Agregasi seluruh kelas yang diajar dosen ini
-                Dim totalMhsDiajar As Integer = stats.PerMataKuliah.Sum(Function(m) m.TotalMahasiswa)
-                Dim totalSudah As Integer = stats.PerMataKuliah.Sum(Function(m) m.Sudah)
-
-                stats.TotalMahasiswa = totalMhsDiajar
-                stats.SudahMengisi = totalSudah
-                stats.BelumMengisi = Math.Max(0, totalMhsDiajar - totalSudah)
-                stats.Persentase = If(totalMhsDiajar > 0, Math.Round((CDbl(totalSudah) / totalMhsDiajar) * 100, 1), 0)
-
-                Const avgAllScoreQuery As String =
-                    "SELECT " &
-                    "  COALESCE(AVG(p.nilai_rata_rata), 0) AS avg_total, " &
-                    "  COALESCE(AVG(p.skor_pedagogik), 0) AS avg_pedagogik, " &
-                    "  COALESCE(AVG(p.skor_profesional), 0) AS avg_profesional, " &
-                    "  COALESCE(AVG(p.skor_kepribadian), 0) AS avg_kepribadian, " &
-                    "  COALESCE(AVG(p.skor_sosial), 0) AS avg_sosial " &
-                    "FROM edom_pengisian p " &
-                    "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
-                    "WHERE mk.dosen_id = @dosenId"
-
-                Using cmd As New MySqlCommand(avgAllScoreQuery, connection)
-                    cmd.Parameters.AddWithValue("@dosenId", dosenId)
-                    Using reader As MySqlDataReader = cmd.ExecuteReader()
-                        If reader.Read() Then
-                            stats.RataRataSkor = Math.Round(Convert.ToDouble(reader("avg_total")), 2)
-                            stats.SkorPedagogik = Math.Round(Convert.ToDouble(reader("avg_pedagogik")), 2)
-                            stats.SkorProfesional = Math.Round(Convert.ToDouble(reader("avg_profesional")), 2)
-                            stats.SkorKepribadian = Math.Round(Convert.ToDouble(reader("avg_kepribadian")), 2)
-                            stats.SkorSosial = Math.Round(Convert.ToDouble(reader("avg_sosial")), 2)
-                        End If
-                    End Using
-                End Using
-
-                Const feedbackAllQuery As String =
-                    "SELECT p.id, p.username, mk.nama AS mata_kuliah, " &
-                    "COALESCE(NULLIF(TRIM(mk.kelas), ''), NULLIF(TRIM(u.kelas), ''), '-') AS kelas, " &
-                    "p.diisi_pada, " &
-                    "COALESCE(p.nilai_rata_rata, 0) AS nilai_rata_rata, " &
-                    "COALESCE(p.skor_pedagogik, 0) AS skor_pedagogik, " &
-                    "COALESCE(p.skor_profesional, 0) AS skor_profesional, " &
-                    "COALESCE(p.skor_kepribadian, 0) AS skor_kepribadian, " &
-                    "COALESCE(p.skor_sosial, 0) AS skor_sosial, " &
-                    "p.saran " &
-                    "FROM edom_pengisian p " &
-                    "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
-                    "LEFT JOIN users u ON u.username = p.username " &
-                    "WHERE mk.dosen_id = @dosenId " &
-                    "ORDER BY p.diisi_pada DESC"
-
-                Using cmd As New MySqlCommand(feedbackAllQuery, connection)
-                    cmd.Parameters.AddWithValue("@dosenId", dosenId)
                     Using reader As MySqlDataReader = cmd.ExecuteReader()
                         While reader.Read()
                             stats.DaftarFeedback.Add(New EdomFeedbackItem With {
@@ -2064,8 +2012,14 @@ Public Module DatabaseHelper
 
     ' Rata-rata nilai setiap butir instrumen untuk seorang dosen. kelasFilter kosong = seluruh kelas yang diajar dosen.
     ' Hanya pengisian yang memiliki jawaban per butir (edom_jawaban) yang ikut dihitung.
-    Public Function GetRataRataPerButir(dosenId As Integer, Optional kelasFilter As String = Nothing) As List(Of RataRataButirItem)
+    Public Function GetRataRataPerButir(
+        dosenId As Integer,
+        Optional kelasFilter As String = Nothing,
+        Optional mataKuliahFilter As String = Nothing
+    ) As List(Of RataRataButirItem)
+
         Dim filterKelas As String = If(kelasFilter, "").Trim()
+        Dim filterMk As String = If(mataKuliahFilter, "").Trim()
         Const query As String =
             "SELECT q.id, q.nomor, q.kompetensi, q.pertanyaan, " &
             "  COUNT(x.nilai) AS responden, " &
@@ -2078,6 +2032,7 @@ Public Module DatabaseHelper
             "  JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
             "  WHERE mk.dosen_id = @dosenId " &
             "    AND (@kelas = '' OR LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas))" &
+            "    AND (@mk = '' OR LOWER(TRIM(mk.nama)) = LOWER(@mk))" &
             ") x ON x.pertanyaan_id = q.id " &
             "WHERE q.aktif = 1 " &
             "GROUP BY q.id, q.nomor, q.kompetensi, q.pertanyaan " &
@@ -2092,6 +2047,7 @@ Public Module DatabaseHelper
             Using command As New MySqlCommand(query, connection)
                 command.Parameters.AddWithValue("@dosenId", dosenId)
                 command.Parameters.AddWithValue("@kelas", filterKelas)
+                command.Parameters.AddWithValue("@mk", filterMk)
                 Using reader As MySqlDataReader = command.ExecuteReader()
                     While reader.Read()
                         items.Add(New RataRataButirItem With {
@@ -2231,7 +2187,7 @@ Public Module DatabaseHelper
                         items.Add(New PertanyaanAdminItem With {
                         .Id = Convert.ToInt32(reader("id")),
                         .Nomor = Convert.ToInt32(reader("nomor")),
-                        .Kompetensi = reader.GetString("kompetensi"),
+                        .Kompetensi = reader.GetString("kompetensi").Trim().ToLowerInvariant(),
                         .Pertanyaan = reader.GetString("pertanyaan"),
                         .Aktif = Convert.ToBoolean(reader("aktif")),
                         .JumlahJawaban = Convert.ToInt32(reader("jumlah_jawaban"))
@@ -2244,24 +2200,43 @@ Public Module DatabaseHelper
         Return items
     End Function
 
+    ' Butir yang sudah pernah dijawab tidak dihapus supaya data jawaban mahasiswa tidak hilang; cukup dinonaktifkan.
     Public Sub DeletePertanyaanEdom(id As Integer)
-        Const query As String =
-        "DELETE FROM edom_pertanyaan " &
-        "WHERE id = @id " &
-        "AND NOT EXISTS (" &
-        "SELECT 1 FROM edom_jawaban WHERE pertanyaan_id = @id)"
-
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
             EnsureSchema(connection)
 
-            Using command As New MySqlCommand(query, connection)
-                command.Parameters.AddWithValue("@id", id)
+            Using tx As MySqlTransaction = connection.BeginTransaction()
+                Try
+                    Dim lama = AmbilPertanyaan(connection, tx, id)
 
-                If command.ExecuteNonQuery() = 0 Then
-                    Throw New InvalidOperationException(
-                    "Pertanyaan tidak ditemukan atau sudah memiliki jawaban.")
-                End If
+                    Dim jumlahJawaban As Integer
+                    Using cmd As New MySqlCommand("SELECT COUNT(*) FROM edom_jawaban WHERE pertanyaan_id = @id", connection, tx)
+                        cmd.Parameters.AddWithValue("@id", id)
+                        jumlahJawaban = Convert.ToInt32(cmd.ExecuteScalar())
+                    End Using
+
+                    If jumlahJawaban > 0 Then
+                        Throw New InvalidOperationException(
+                            $"Butir ini sudah dijawab {jumlahJawaban} kali, jadi tidak bisa dihapus. " &
+                            "Hilangkan centang Aktif lalu klik Simpan agar tidak muncul lagi di formulir mahasiswa.")
+                    End If
+
+                    If lama.Aktif Then
+                        CekMasihAdaButirAktif(connection, tx, lama.Kompetensi, id)
+                    End If
+
+                    Using cmd As New MySqlCommand("DELETE FROM edom_pertanyaan WHERE id = @id", connection, tx)
+                        cmd.Parameters.AddWithValue("@id", id)
+                        cmd.ExecuteNonQuery()
+                    End Using
+
+                    UrutkanUlangNomorPertanyaan(connection, tx)
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
             End Using
         End Using
     End Sub
@@ -2407,45 +2382,211 @@ Public Module DatabaseHelper
         Return DBNull.Value
     End Function
 
-    ' ---------- Helpers ----------
+    ' ---------- Admin: Kelola Butir Pertanyaan ----------
+
+    ' Butir baru ditaruh di akhir kelompok kompetensinya, lalu seluruh nomor dirapikan ulang,
+    ' supaya judul kompetensi di formulir mahasiswa tidak muncul dua kali.
     Public Sub AddPertanyaanEdom(kompetensi As String, teks As String, aktif As Boolean)
-        Const query As String =
-        "INSERT INTO edom_pertanyaan (nomor, kompetensi, pertanyaan, aktif) " &
-        "SELECT COALESCE(MAX(nomor), 0) + 1, @k, @p, @a " &
-        "FROM edom_pertanyaan"
+        Dim k As String = NormalisasiKompetensi(kompetensi)
+        Dim p As String = ValidasiTeksPertanyaan(teks)
 
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
             EnsureSchema(connection)
 
-            Using command As New MySqlCommand(query, connection)
-                command.Parameters.AddWithValue("@k", kompetensi)
-                command.Parameters.AddWithValue("@p", teks)
-                command.Parameters.AddWithValue("@a", aktif)
-                command.ExecuteNonQuery()
+            Using tx As MySqlTransaction = connection.BeginTransaction()
+                Try
+                    CekPertanyaanDuplikat(connection, tx, p, Nothing)
+
+                    Using cmd As New MySqlCommand(
+                        "INSERT INTO edom_pertanyaan (nomor, kompetensi, pertanyaan, aktif) VALUES (@n, @k, @p, @a)",
+                        connection, tx)
+                        cmd.Parameters.AddWithValue("@n", AmbilNomorTerakhir(connection, tx) + 1)
+                        cmd.Parameters.AddWithValue("@k", k)
+                        cmd.Parameters.AddWithValue("@p", p)
+                        cmd.Parameters.AddWithValue("@a", If(aktif, 1, 0))
+                        cmd.ExecuteNonQuery()
+                    End Using
+
+                    UrutkanUlangNomorPertanyaan(connection, tx)
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
             End Using
         End Using
     End Sub
 
     Public Sub UpdatePertanyaanEdom(id As Integer, kompetensi As String, teks As String, aktif As Boolean)
-        Const query As String =
-        "UPDATE edom_pertanyaan " &
-        "SET kompetensi = @k, pertanyaan = @p, aktif = @a " &
-        "WHERE id = @id"
+        Dim k As String = NormalisasiKompetensi(kompetensi)
+        Dim p As String = ValidasiTeksPertanyaan(teks)
 
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
             EnsureSchema(connection)
 
-            Using command As New MySqlCommand(query, connection)
-                command.Parameters.AddWithValue("@id", id)
-                command.Parameters.AddWithValue("@k", kompetensi)
-                command.Parameters.AddWithValue("@p", teks)
-                command.Parameters.AddWithValue("@a", aktif)
-                command.ExecuteNonQuery()
+            Using tx As MySqlTransaction = connection.BeginTransaction()
+                Try
+                    Dim lama = AmbilPertanyaan(connection, tx, id)
+                    CekPertanyaanDuplikat(connection, tx, p, id)
+
+                    Dim pindahKompetensi As Boolean = lama.Kompetensi <> k
+                    If lama.Aktif AndAlso (Not aktif OrElse pindahKompetensi) Then
+                        CekMasihAdaButirAktif(connection, tx, lama.Kompetensi, id)
+                    End If
+
+                    ' Pindah kompetensi (atau diaktifkan lagi) -> taruh di akhir kelompok barunya.
+                    Dim nomorBaru As Integer = lama.Nomor
+                    If pindahKompetensi OrElse (aktif AndAlso Not lama.Aktif) Then
+                        nomorBaru = AmbilNomorTerakhir(connection, tx) + 1
+                    End If
+
+                    Using cmd As New MySqlCommand(
+                        "UPDATE edom_pertanyaan SET nomor = @n, kompetensi = @k, pertanyaan = @p, aktif = @a WHERE id = @id",
+                        connection, tx)
+                        cmd.Parameters.AddWithValue("@n", nomorBaru)
+                        cmd.Parameters.AddWithValue("@k", k)
+                        cmd.Parameters.AddWithValue("@p", p)
+                        cmd.Parameters.AddWithValue("@a", If(aktif, 1, 0))
+                        cmd.Parameters.AddWithValue("@id", id)
+                        cmd.ExecuteNonQuery()
+                    End Using
+
+                    UrutkanUlangNomorPertanyaan(connection, tx)
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
             End Using
         End Using
     End Sub
+
+    Private Function UrutanKompetensi(kompetensi As String) As Integer
+        Dim idx As Integer = Array.IndexOf(DaftarKompetensi, If(kompetensi, "").Trim().ToLowerInvariant())
+        Return If(idx < 0, DaftarKompetensi.Length, idx)
+    End Function
+
+    Private Function NormalisasiKompetensi(kompetensi As String) As String
+        Dim k As String = If(kompetensi, "").Trim().ToLowerInvariant()
+        If Not DaftarKompetensi.Contains(k) Then
+            Throw New ArgumentException("Pilih salah satu dari 4 kompetensi (pedagogik, profesional, kepribadian, sosial).")
+        End If
+        Return k
+    End Function
+
+    Private Function ValidasiTeksPertanyaan(pertanyaan As String) As String
+        Dim teks As String = If(pertanyaan, "").Trim()
+        If teks.Length = 0 Then
+            Throw New ArgumentException("Teks pertanyaan belum diisi.")
+        End If
+        If teks.Length > 255 Then
+            Throw New ArgumentException($"Teks pertanyaan maksimal 255 karakter (sekarang {teks.Length}).")
+        End If
+        Return teks
+    End Function
+
+    Private Function AmbilPertanyaan(connection As MySqlConnection, tx As MySqlTransaction, id As Integer) _
+        As (Nomor As Integer, Kompetensi As String, Aktif As Boolean)
+
+        Using cmd As New MySqlCommand("SELECT nomor, kompetensi, aktif FROM edom_pertanyaan WHERE id = @id", connection, tx)
+            cmd.Parameters.AddWithValue("@id", id)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                If Not reader.Read() Then
+                    Throw New InvalidOperationException("Butir pertanyaan ini sudah tidak ada di database. Muat ulang halaman.")
+                End If
+                Return (Convert.ToInt32(reader("nomor")),
+                        reader.GetString("kompetensi").Trim().ToLowerInvariant(),
+                        Convert.ToInt32(reader("aktif")) <> 0)
+            End Using
+        End Using
+    End Function
+
+    Private Function AmbilNomorTerakhir(connection As MySqlConnection, tx As MySqlTransaction) As Integer
+        Using cmd As New MySqlCommand("SELECT COALESCE(MAX(nomor), 0) FROM edom_pertanyaan", connection, tx)
+            Return Convert.ToInt32(cmd.ExecuteScalar())
+        End Using
+    End Function
+
+    Private Sub CekPertanyaanDuplikat(connection As MySqlConnection, tx As MySqlTransaction, teks As String, kecualiId As Integer?)
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM edom_pertanyaan WHERE LOWER(TRIM(pertanyaan)) = LOWER(@p) AND id <> @id",
+            connection, tx)
+            cmd.Parameters.AddWithValue("@p", teks)
+            cmd.Parameters.AddWithValue("@id", If(kecualiId, 0))
+            If Convert.ToInt32(cmd.ExecuteScalar()) > 0 Then
+                Throw New ArgumentException("Pertanyaan dengan teks yang sama sudah ada.")
+            End If
+        End Using
+    End Sub
+
+    ' Setiap kompetensi wajib punya minimal 1 butir aktif; kalau kosong, skornya tidak bisa dihitung
+    ' dan Fuzzy Tsukamoto akan menganggap dosen "Belum Ada Nilai".
+    Private Sub CekMasihAdaButirAktif(connection As MySqlConnection, tx As MySqlTransaction, kompetensi As String, kecualiId As Integer)
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM edom_pertanyaan WHERE aktif = 1 AND LOWER(TRIM(kompetensi)) = @k AND id <> @id",
+            connection, tx)
+            cmd.Parameters.AddWithValue("@k", kompetensi)
+            cmd.Parameters.AddWithValue("@id", kecualiId)
+            If Convert.ToInt32(cmd.ExecuteScalar()) = 0 Then
+                Throw New InvalidOperationException(
+                    $"{JudulKompetensi(kompetensi)} minimal harus punya 1 butir aktif, " &
+                    "karena skornya dipakai dalam perhitungan Fuzzy Tsukamoto.")
+            End If
+        End Using
+    End Sub
+
+    ' Nomor dirapikan jadi 1..N: butir aktif dulu (dikelompokkan per kompetensi A-D), lalu butir nonaktif.
+    ' Dengan begitu formulir mahasiswa selalu bernomor urut tanpa loncat dan tanpa judul kompetensi ganda.
+    ' Kalau urutannya sudah benar, tidak ada yang diubah.
+    Private Sub UrutkanUlangNomorPertanyaan(connection As MySqlConnection, tx As MySqlTransaction)
+        Dim daftar As New List(Of (Id As Integer, Nomor As Integer, Kompetensi As String, Aktif As Boolean))
+
+        Using cmd As New MySqlCommand("SELECT id, nomor, kompetensi, aktif FROM edom_pertanyaan", connection, tx)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    daftar.Add((Convert.ToInt32(reader("id")),
+                                Convert.ToInt32(reader("nomor")),
+                                reader.GetString("kompetensi"),
+                                Convert.ToInt32(reader("aktif")) <> 0))
+                End While
+            End Using
+        End Using
+
+        Dim urut = daftar.
+            OrderByDescending(Function(q) q.Aktif).
+            ThenBy(Function(q) UrutanKompetensi(q.Kompetensi)).
+            ThenBy(Function(q) q.Nomor).
+            ToList()
+
+        Dim sudahRapi As Boolean = True
+        For i As Integer = 0 To urut.Count - 1
+            If urut(i).Nomor <> i + 1 Then
+                sudahRapi = False
+                Exit For
+            End If
+        Next
+        If sudahRapi Then Return
+
+        ' Dibuat negatif dulu supaya tidak bentrok dengan UNIQUE KEY nomor saat diisi ulang.
+        Using cmd As New MySqlCommand("UPDATE edom_pertanyaan SET nomor = -nomor WHERE nomor > 0", connection, tx)
+            cmd.ExecuteNonQuery()
+        End Using
+
+        Using cmd As New MySqlCommand("UPDATE edom_pertanyaan SET nomor = @n WHERE id = @id", connection, tx)
+            cmd.Parameters.Add("@n", MySqlDbType.Int32)
+            cmd.Parameters.Add("@id", MySqlDbType.Int32)
+            For i As Integer = 0 To urut.Count - 1
+                cmd.Parameters("@n").Value = i + 1
+                cmd.Parameters("@id").Value = urut(i).Id
+                cmd.ExecuteNonQuery()
+            Next
+        End Using
+    End Sub
+
+    ' ---------- Helpers ----------
+
     Private Sub Execute(query As String, ParamArray parameters() As (Name As String, Value As Object))
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()

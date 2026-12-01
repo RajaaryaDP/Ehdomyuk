@@ -5,6 +5,7 @@ Public Class FormRincianButir
 
     Private ReadOnly _dosen As DosenItem
     Private ReadOnly _kelasFilter As String
+    Private ReadOnly _mataKuliahFilter As String
     Private ReadOnly _cakupan As String
 
     Private ReadOnly WarnaUtama As Color = Color.FromArgb(30, 59, 51)
@@ -12,11 +13,17 @@ Public Class FormRincianButir
     Private ReadOnly WarnaError As Color = Color.FromArgb(176, 42, 55)
     Private ReadOnly WarnaRedup As Color = Color.FromArgb(108, 117, 125)
 
-    Public Sub New(dosen As DosenItem, kelasFilter As String, cakupan As String)
+    ' Nilai PredikatSkor() untuk butir yang belum punya jawaban.
+    Private Const PredikatBelumAda As String = "-"
+
+    Private _hasil As New List(Of RataRataButirItem)
+
+    Public Sub New(dosen As DosenItem, kelasFilter As String, mataKuliahFilter As String, cakupan As String)
         InitializeComponent()
 
         _dosen = dosen
         _kelasFilter = kelasFilter
+        _mataKuliahFilter = mataKuliahFilter
         _cakupan = cakupan
 
         dashboard_dosen.StyleGrid(dgvButir)
@@ -27,6 +34,17 @@ Public Class FormRincianButir
             col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
             col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter
         Next
+
+        ' Value = teks predikat persis seperti hasil PredikatSkor(); kosong = semua.
+        cmbPredikat.Items.AddRange(New Object() {
+            New FilterOption("", "Semua predikat"),
+            New FilterOption("Sangat Baik", "Sangat Baik (>= 4.50)"),
+            New FilterOption("Baik", "Baik (3.75 - 4.49)"),
+            New FilterOption("Cukup", "Cukup (3.00 - 3.74)"),
+            New FilterOption("Perlu Evaluasi", "Perlu Evaluasi (< 3.00)"),
+            New FilterOption(PredikatBelumAda, "Belum ada jawaban")
+        })
+        cmbPredikat.SelectedIndex = 0
     End Sub
 
     Private Async Sub FormRincianButir_Load(sender As Object, e As EventArgs) Handles MyBase.Load
@@ -41,7 +59,8 @@ Public Class FormRincianButir
         Try
             Dim dosenId As Integer = _dosen.Id
             Dim kelas As String = _kelasFilter
-            hasil = Await Task.Run(Function() DatabaseHelper.GetRataRataPerButir(dosenId, kelas))
+            Dim mk As String = _mataKuliahFilter
+            hasil = Await Task.Run(Function() DatabaseHelper.GetRataRataPerButir(dosenId, kelas, mk))
         Catch ex As Exception
             TampilkanKosong(DatabaseHelper.DescribeError(ex), isError:=True)
             lblRingkasan.Text = "Data tidak dapat dimuat."
@@ -53,6 +72,7 @@ Public Class FormRincianButir
     End Sub
 
     Private Sub Render(hasil As List(Of RataRataButirItem))
+        _hasil = hasil
         Dim totalJawaban As Integer = hasil.Sum(Function(b) b.Responden)
 
         If hasil.Count = 0 Then
@@ -79,10 +99,31 @@ Public Class FormRincianButir
             $"Rata-rata seluruh butir {rataKeseluruhan:0.00} ({PredikatSkor(rataKeseluruhan)}) dari {responden} responden.   " &
             $"Tertinggi: butir {tertinggi.Nomor} ({tertinggi.RataRata:0.00}).   Terendah: butir {terendah.Nomor} ({terendah.RataRata:0.00})."
 
+        ' Tampilkan jumlah butir per predikat di dropdown supaya dosen tahu pilihan mana yang ada isinya.
+        For i As Integer = 0 To cmbPredikat.Items.Count - 1
+            Dim opt = DirectCast(cmbPredikat.Items(i), FilterOption)
+            If opt.Value.Length = 0 Then Continue For
+            Dim jumlah As Integer = hasil.Where(Function(b) PredikatButir(b) = opt.Value).Count()
+            cmbPredikat.Items(i) = New FilterOption(opt.Value, $"{LabelDasar(opt.DisplayText)} - {jumlah} butir")
+        Next
+        cmbPredikat.Enabled = True
+
+        RenderTabel()
+    End Sub
+
+    ' Mengisi tabel sesuai filter predikat. Baris judul kompetensi hanya muncul jika ada butirnya yang lolos filter,
+    ' dan rata-rata kompetensi tetap dihitung dari seluruh butir kompetensi itu (bukan hanya yang tampil).
+    Private Sub RenderTabel()
+        Dim filter As String = SelectedPredikat()
+
         dgvButir.SuspendLayout()
         dgvButir.Rows.Clear()
+        Dim jumlahTampil As Integer = 0
 
-        For Each grup In hasil.GroupBy(Function(b) b.Kompetensi.Trim().ToLowerInvariant())
+        For Each grup In _hasil.GroupBy(Function(b) b.Kompetensi.Trim().ToLowerInvariant())
+            Dim butirTampil = grup.Where(Function(b) filter.Length = 0 OrElse PredikatButir(b) = filter).ToList()
+            If butirTampil.Count = 0 Then Continue For
+
             Dim rataKompetensi As Double = RataRataTertimbang(grup)
             Dim idxKompetensi As Integer = dgvButir.Rows.Add(
                 "",
@@ -99,13 +140,13 @@ Public Class FormRincianButir
                 .Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
             End With
 
-            For Each butir In grup
+            For Each butir In butirTampil
                 Dim idx As Integer = dgvButir.Rows.Add(
                     butir.Nomor,
                     butir.Pertanyaan,
                     butir.Responden,
                     If(butir.Responden > 0, butir.RataRata.ToString("0.00"), "-"),
-                    PredikatSkor(If(butir.Responden > 0, butir.RataRata, 0)))
+                    PredikatButir(butir))
 
                 If butir.Responden > 0 AndAlso butir.RataRata < 3.0 Then
                     For Each kolom In {colRataRata.Index, colPredikat.Index}
@@ -113,14 +154,45 @@ Public Class FormRincianButir
                         dgvButir.Rows(idx).Cells(kolom).Style.SelectionForeColor = WarnaError
                     Next
                 End If
+                jumlahTampil += 1
             Next
         Next
 
         dgvButir.ResumeLayout()
         dgvButir.ClearSelection()
+
+        lblJumlahTampil.Text = $"Menampilkan {jumlahTampil} dari {_hasil.Count} butir"
+
+        If jumlahTampil = 0 Then
+            TampilkanKosong(
+                $"Tidak ada butir dengan predikat ""{LabelDasar(DirectCast(cmbPredikat.SelectedItem, FilterOption).DisplayText)}"" untuk cakupan ini." &
+                Environment.NewLine & "Pilih predikat lain atau ""Semua predikat"".", isError:=False)
+            Return
+        End If
+
         lblKosong.Visible = False
         dgvButir.Visible = True
     End Sub
+
+    Private Sub cmbPredikat_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbPredikat.SelectedIndexChanged
+        If Not cmbPredikat.Enabled OrElse _hasil.Count = 0 Then Return
+        RenderTabel()
+    End Sub
+
+    Private Function SelectedPredikat() As String
+        Dim opt = TryCast(cmbPredikat.SelectedItem, FilterOption)
+        Return If(opt Is Nothing, "", opt.Value)
+    End Function
+
+    ' "Baik (3.75 - 4.49) - 5 butir" -> "Baik (3.75 - 4.49)"
+    Private Shared Function LabelDasar(teks As String) As String
+        Dim posisi As Integer = teks.LastIndexOf(" - ", StringComparison.Ordinal)
+        Return If(posisi > 0 AndAlso teks.EndsWith(" butir", StringComparison.Ordinal), teks.Substring(0, posisi), teks)
+    End Function
+
+    Private Shared Function PredikatButir(butir As RataRataButirItem) As String
+        Return PredikatSkor(If(butir.Responden > 0, butir.RataRata, 0))
+    End Function
 
     ' Rata-rata dari semua jawaban (bukan rata-rata dari rata-rata), sehingga butir dengan responden lebih banyak berbobot sesuai.
     Private Shared Function RataRataTertimbang(butir As IEnumerable(Of RataRataButirItem)) As Double
@@ -134,7 +206,7 @@ Public Class FormRincianButir
         If skor >= 3.75 Then Return "Baik"
         If skor >= 3.0 Then Return "Cukup"
         If skor > 0 Then Return "Perlu Evaluasi"
-        Return "-"
+        Return PredikatBelumAda
     End Function
 
     Private Sub TampilkanKosong(pesan As String, isError As Boolean)

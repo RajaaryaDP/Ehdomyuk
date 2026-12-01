@@ -34,6 +34,11 @@ Partial Class FormRincianButir
         colRataRata = New DataGridViewTextBoxColumn()
         colPredikat = New DataGridViewTextBoxColumn()
         lblKosong = New Label()
+        pnlFilter = New Panel()
+        lblFilterPredikat = New Label()
+        cmbPredikat = New ComboBox()
+        lblJumlahTampil = New Label()
+        pnlFilter.SuspendLayout()
         pnlHeader.SuspendLayout()
         pnlRingkasan.SuspendLayout()
         pnlFooter.SuspendLayout()
@@ -130,7 +135,7 @@ Partial Class FormRincianButir
         lblKeterangan.Size = New Size(800, 44)
         lblKeterangan.TabIndex = 1
         lblKeterangan.Text = "Skala 1-5. Predikat: >= 4.50 Sangat Baik, >= 3.75 Baik, >= 3.00 Cukup, < 3.00 Perlu Evaluasi. " &
-            "Hanya pengisian dengan formulir 27 butir yang dihitung."
+            "Hanya pengisian dengan formulir per butir yang dihitung."
         lblKeterangan.TextAlign = ContentAlignment.MiddleLeft
         '
         ' btnTutup
@@ -226,6 +231,52 @@ Partial Class FormRincianButir
         lblKosong.TextAlign = ContentAlignment.MiddleCenter
         lblKosong.Visible = False
         '
+        ' pnlFilter
+        '
+        pnlFilter.BackColor = Color.White
+        pnlFilter.Controls.Add(lblJumlahTampil)
+        pnlFilter.Controls.Add(cmbPredikat)
+        pnlFilter.Controls.Add(lblFilterPredikat)
+        pnlFilter.Dock = DockStyle.Top
+        pnlFilter.Location = New Point(0, 156)
+        pnlFilter.Name = "pnlFilter"
+        pnlFilter.Size = New Size(980, 56)
+        pnlFilter.TabIndex = 4
+        '
+        ' lblFilterPredikat
+        '
+        lblFilterPredikat.AutoSize = True
+        lblFilterPredikat.Font = New Font("Segoe UI Semibold", 9.5F, FontStyle.Bold)
+        lblFilterPredikat.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
+        lblFilterPredikat.Location = New Point(24, 17)
+        lblFilterPredikat.Name = "lblFilterPredikat"
+        lblFilterPredikat.Size = New Size(138, 21)
+        lblFilterPredikat.TabIndex = 0
+        lblFilterPredikat.Text = "Filter predikat:"
+        '
+        ' cmbPredikat
+        '
+        cmbPredikat.Cursor = Cursors.Hand
+        cmbPredikat.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbPredikat.Enabled = False
+        cmbPredikat.Font = New Font("Segoe UI", 9.5F)
+        cmbPredikat.FormattingEnabled = True
+        cmbPredikat.Location = New Point(160, 13)
+        cmbPredikat.Name = "cmbPredikat"
+        cmbPredikat.Size = New Size(230, 29)
+        cmbPredikat.TabIndex = 1
+        '
+        ' lblJumlahTampil
+        '
+        lblJumlahTampil.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+        lblJumlahTampil.Font = New Font("Segoe UI", 9.0F)
+        lblJumlahTampil.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
+        lblJumlahTampil.Location = New Point(410, 17)
+        lblJumlahTampil.Name = "lblJumlahTampil"
+        lblJumlahTampil.Size = New Size(546, 21)
+        lblJumlahTampil.TabIndex = 2
+        lblJumlahTampil.TextAlign = ContentAlignment.MiddleRight
+        '
         ' FormRincianButir
         '
         AutoScaleDimensions = New SizeF(8.0F, 20.0F)
@@ -235,6 +286,7 @@ Partial Class FormRincianButir
         ClientSize = New Size(980, 720)
         Controls.Add(pnlBody)
         Controls.Add(pnlFooter)
+        Controls.Add(pnlFilter)
         Controls.Add(pnlRingkasan)
         Controls.Add(pnlHeader)
         MinimizeBox = False
@@ -249,6 +301,8 @@ Partial Class FormRincianButir
         pnlFooter.ResumeLayout(False)
         pnlBody.ResumeLayout(False)
         CType(dgvButir, System.ComponentModel.ISupportInitialize).EndInit()
+        pnlFilter.ResumeLayout(False)
+        pnlFilter.PerformLayout()
         ResumeLayout(False)
 
     End Sub
@@ -270,5 +324,9 @@ Partial Class FormRincianButir
     Friend WithEvents colRataRata As DataGridViewTextBoxColumn
     Friend WithEvents colPredikat As DataGridViewTextBoxColumn
     Friend WithEvents lblKosong As Label
+    Friend WithEvents pnlFilter As Panel
+    Friend WithEvents lblFilterPredikat As Label
+    Friend WithEvents cmbPredikat As ComboBox
+    Friend WithEvents lblJumlahTampil As Label
 
 End Class

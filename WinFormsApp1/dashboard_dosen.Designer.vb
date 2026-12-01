@@ -32,6 +32,8 @@ Partial Class dashboard_dosen
     Friend WithEvents pnlFilterCard As Panel
     Friend WithEvents lblFilterLabel As Label
     Friend WithEvents cmbMataKuliah As ComboBox
+    Friend WithEvents lblFilterKelas As Label
+    Friend WithEvents cmbKelas As ComboBox
     Friend WithEvents btnRefresh As Button
     Friend WithEvents lblLastUpdated As Label
 
@@ -175,6 +177,8 @@ Partial Class dashboard_dosen
         pnlFilterCard = New Panel()
         lblFilterLabel = New Label()
         cmbMataKuliah = New ComboBox()
+        lblFilterKelas = New Label()
+        cmbKelas = New ComboBox()
         btnRefresh = New Button()
         lblLastUpdated = New Label()
         pnlTopBar = New Panel()
@@ -1044,6 +1048,8 @@ Partial Class dashboard_dosen
         pnlFilterCard.BackColor = Color.White
         pnlFilterCard.Controls.Add(lblFilterLabel)
         pnlFilterCard.Controls.Add(cmbMataKuliah)
+        pnlFilterCard.Controls.Add(lblFilterKelas)
+        pnlFilterCard.Controls.Add(cmbKelas)
         pnlFilterCard.Controls.Add(btnRefresh)
         pnlFilterCard.Controls.Add(lblLastUpdated)
         pnlFilterCard.Dock = DockStyle.Top
@@ -1060,20 +1066,42 @@ Partial Class dashboard_dosen
         lblFilterLabel.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
         lblFilterLabel.Location = New Point(20, 26)
         lblFilterLabel.Name = "lblFilterLabel"
-        lblFilterLabel.Size = New Size(199, 23)
+        lblFilterLabel.Size = New Size(103, 23)
         lblFilterLabel.TabIndex = 0
-        lblFilterLabel.Text = "Mata Kuliah yang Diajar:"
-        ' 
+        lblFilterLabel.Text = "Mata Kuliah:"
+        '
         ' cmbMataKuliah
-        ' 
+        '
         cmbMataKuliah.Cursor = Cursors.Hand
         cmbMataKuliah.DropDownStyle = ComboBoxStyle.DropDownList
         cmbMataKuliah.Font = New Font("Segoe UI", 10F)
         cmbMataKuliah.FormattingEnabled = True
-        cmbMataKuliah.Location = New Point(235, 23)
+        cmbMataKuliah.Location = New Point(128, 23)
         cmbMataKuliah.Name = "cmbMataKuliah"
-        cmbMataKuliah.Size = New Size(420, 31)
+        cmbMataKuliah.Size = New Size(330, 31)
         cmbMataKuliah.TabIndex = 1
+        '
+        ' lblFilterKelas
+        '
+        lblFilterKelas.AutoSize = True
+        lblFilterKelas.Font = New Font("Segoe UI Semibold", 10F, FontStyle.Bold)
+        lblFilterKelas.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
+        lblFilterKelas.Location = New Point(474, 26)
+        lblFilterKelas.Name = "lblFilterKelas"
+        lblFilterKelas.Size = New Size(52, 23)
+        lblFilterKelas.TabIndex = 4
+        lblFilterKelas.Text = "Kelas:"
+        '
+        ' cmbKelas
+        '
+        cmbKelas.Cursor = Cursors.Hand
+        cmbKelas.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbKelas.Font = New Font("Segoe UI", 10F)
+        cmbKelas.FormattingEnabled = True
+        cmbKelas.Location = New Point(534, 23)
+        cmbKelas.Name = "cmbKelas"
+        cmbKelas.Size = New Size(150, 31)
+        cmbKelas.TabIndex = 5
         ' 
         ' btnRefresh
         ' 
@@ -1085,7 +1113,7 @@ Partial Class dashboard_dosen
         btnRefresh.FlatStyle = FlatStyle.Flat
         btnRefresh.Font = New Font("Segoe UI Semibold", 9.5F, FontStyle.Bold)
         btnRefresh.ForeColor = Color.White
-        btnRefresh.Location = New Point(670, 20)
+        btnRefresh.Location = New Point(700, 20)
         btnRefresh.Name = "btnRefresh"
         btnRefresh.Size = New Size(120, 36)
         btnRefresh.TabIndex = 2
@@ -1097,9 +1125,9 @@ Partial Class dashboard_dosen
         lblLastUpdated.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         lblLastUpdated.Font = New Font("Segoe UI", 9F)
         lblLastUpdated.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
-        lblLastUpdated.Location = New Point(800, 27)
+        lblLastUpdated.Location = New Point(830, 27)
         lblLastUpdated.Name = "lblLastUpdated"
-        lblLastUpdated.Size = New Size(309, 23)
+        lblLastUpdated.Size = New Size(279, 23)
         lblLastUpdated.TabIndex = 3
         lblLastUpdated.Text = "Diperbarui: -"
         lblLastUpdated.TextAlign = ContentAlignment.MiddleRight

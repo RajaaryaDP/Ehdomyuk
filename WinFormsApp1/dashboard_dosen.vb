@@ -15,6 +15,7 @@ Public Class dashboard_dosen
     Private currentMataKuliahList As New List(Of MataKuliahItem)
     Private loggingOut As Boolean
     Private loadingData As Boolean
+    Private reloadPending As Boolean
     Private isFiltering As Boolean
 
     Public Sub New()
@@ -52,79 +53,133 @@ Public Class dashboard_dosen
             ' 2. Ambil daftar mata kuliah yang diajar oleh dosen ini
             currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(currentDosen.Id))
 
-            ' 3. Isi menu dropdown list kelas yang diajar
-            PopulateDropdownMataKuliah()
+            ' 3. Isi dropdown filter Mata Kuliah lalu Kelas
+            PopulateFilters()
 
-            ' 4. Ambil statistik hasil pengisian EDOM (default: seluruh kelas)
-            Await LoadStatistikAsync(Nothing)
+            ' 4. Ambil statistik hasil pengisian EDOM (default: semua mata kuliah & kelas)
+            Await LoadStatistikAsync()
 
         Catch ex As Exception
             ShowState(DatabaseHelper.DescribeError(ex), showRetry:=True)
         End Try
     End Function
 
-    Private Sub PopulateDropdownMataKuliah(Optional preserveKelas As String = Nothing)
+    ' ---------- Filter: Mata Kuliah -> Kelas ----------
+
+    ' Dropdown Mata Kuliah berisi nama mata kuliah yang diajar (satu nama bisa ada di beberapa kelas).
+    Private Sub PopulateFilters(Optional preserveMk As String = Nothing, Optional preserveKelas As String = Nothing)
         isFiltering = True
         cmbMataKuliah.Items.Clear()
+        cmbMataKuliah.Items.Add(New FilterOption("", "Semua Mata Kuliah"))
 
-        ' Item pertama: opsi melihat rekapitulasi seluruh kelas yang diajar
-        cmbMataKuliah.Items.Add(New MataKuliahComboItem With {
-            .Id = 0,
-            .Kelas = "",
-            .DisplayText = "Seluruh Kelas"
-        })
+        Dim daftarMk As List(Of String) = currentMataKuliahList _
+            .Select(Function(mk) If(mk.Nama, "").Trim()) _
+            .Where(Function(n) n.Length > 0) _
+            .Distinct(StringComparer.OrdinalIgnoreCase) _
+            .OrderBy(Function(n) n, StringComparer.OrdinalIgnoreCase) _
+            .ToList()
 
-        ' Tambahkan daftar kelas yang diajar oleh dosen
+        Dim targetIndex As Integer = 0
+        For Each nama In daftarMk
+            Dim idx As Integer = cmbMataKuliah.Items.Add(New FilterOption(nama, nama))
+            If String.Equals(nama, preserveMk, StringComparison.OrdinalIgnoreCase) Then targetIndex = idx
+        Next
+
+        cmbMataKuliah.SelectedIndex = targetIndex
+        PopulateKelas(preserveKelas)
+        isFiltering = False
+    End Sub
+
+    ' Dropdown Kelas hanya menampilkan kelas tempat mata kuliah terpilih diajar.
+    Private Sub PopulateKelas(Optional preserveKelas As String = Nothing)
+        Dim sebelumnya As Boolean = isFiltering
+        isFiltering = True
+
+        Dim mkTerpilih As String = SelectedMataKuliah()
+        cmbKelas.Items.Clear()
+        cmbKelas.Items.Add(New FilterOption("", "Semua Kelas"))
+
         Dim daftarKelas As List(Of String) = currentMataKuliahList _
+            .Where(Function(mk) mkTerpilih.Length = 0 OrElse
+                                String.Equals(If(mk.Nama, "").Trim(), mkTerpilih, StringComparison.OrdinalIgnoreCase)) _
             .Select(Function(mk) If(mk.Kelas, "").Trim()) _
-            .Where(Function(k) Not String.IsNullOrEmpty(k) AndAlso k <> "-") _
+            .Where(Function(k) k.Length > 0 AndAlso k <> "-") _
             .Distinct(StringComparer.OrdinalIgnoreCase) _
             .OrderBy(Function(k) k, StringComparer.OrdinalIgnoreCase) _
             .ToList()
 
         Dim targetIndex As Integer = 0
         For Each k In daftarKelas
-            Dim addedIdx As Integer = cmbMataKuliah.Items.Add(New MataKuliahComboItem With {
-                .Id = 0,
-                .Kelas = k,
-                .DisplayText = k
-            })
-            If Not String.IsNullOrWhiteSpace(preserveKelas) AndAlso
-               String.Equals(k, preserveKelas, StringComparison.OrdinalIgnoreCase) Then
-                targetIndex = addedIdx
-            End If
+            Dim idx As Integer = cmbKelas.Items.Add(New FilterOption(k, k))
+            If String.Equals(k, preserveKelas, StringComparison.OrdinalIgnoreCase) Then targetIndex = idx
         Next
 
-        cmbMataKuliah.SelectedIndex = targetIndex
-        isFiltering = False
+        ' Kalau mata kuliah hanya diajar di satu kelas, kelasnya langsung dipilih.
+        If targetIndex = 0 AndAlso mkTerpilih.Length > 0 AndAlso daftarKelas.Count = 1 Then targetIndex = 1
+
+        cmbKelas.SelectedIndex = targetIndex
+        cmbKelas.Enabled = daftarKelas.Count > 0
+        isFiltering = sebelumnya
     End Sub
 
-    Private Async Function LoadStatistikAsync(kelasFilter As String) As Task
-        If loadingData OrElse currentDosen Is Nothing Then Return
+    Private Function SelectedMataKuliah() As String
+        Dim opt = TryCast(cmbMataKuliah.SelectedItem, FilterOption)
+        Return If(opt Is Nothing, "", opt.Value)
+    End Function
+
+    Private Function SelectedKelas() As String
+        Dim opt = TryCast(cmbKelas.SelectedItem, FilterOption)
+        Return If(opt Is Nothing, "", opt.Value)
+    End Function
+
+    ' Teks cakupan filter untuk label kartu dan judul jendela rincian butir.
+    Private Function DeskripsiCakupan() As String
+        Dim mk As String = SelectedMataKuliah()
+        Dim kelas As String = SelectedKelas()
+
+        If mk.Length = 0 AndAlso kelas.Length = 0 Then Return "Semua mata kuliah dan kelas yang diajar"
+        If mk.Length = 0 Then Return $"Semua mata kuliah di kelas {kelas}"
+        If kelas.Length = 0 Then Return $"{mk} (semua kelas)"
+        Return $"{mk}, kelas {kelas}"
+    End Function
+
+    Private Async Function LoadStatistikAsync() As Task
+        If currentDosen Is Nothing Then Return
+
+        ' Filter diganti saat data masih dimuat -> muat ulang sekali lagi setelah selesai.
+        If loadingData Then
+            reloadPending = True
+            Return
+        End If
+
         loadingData = True
         btnRefresh.Enabled = False
 
         Try
-            Dim stats As DosenEdomStatistik = Await Task.Run(Function() DatabaseHelper.GetStatistikEdomDosen(currentDosen.Id, kelasFilter))
-            RenderStatistik(stats, kelasFilter)
-            lblLastUpdated.Text = $"Diperbarui pukul {DateTime.Now:HH.mm.ss}"
-            HideState()
+            Do
+                reloadPending = False
+                Dim mk As String = SelectedMataKuliah()
+                Dim kelas As String = SelectedKelas()
+                Dim dosenId As Integer = currentDosen.Id
+
+                Dim stats As DosenEdomStatistik = Await Task.Run(Function() DatabaseHelper.GetStatistikEdomDosen(dosenId, kelas, mk))
+                RenderStatistik(stats, mk.Length > 0 OrElse kelas.Length > 0)
+                lblLastUpdated.Text = $"Diperbarui pukul {DateTime.Now:HH.mm.ss}"
+                HideState()
+            Loop While reloadPending
         Catch ex As Exception
             ShowState(DatabaseHelper.DescribeError(ex), showRetry:=True)
         Finally
             loadingData = False
+            reloadPending = False
             btnRefresh.Enabled = True
         End Try
     End Function
 
-    Private Sub RenderStatistik(stats As DosenEdomStatistik, selectedKelas As String)
+    Private Sub RenderStatistik(stats As DosenEdomStatistik, adaFilter As Boolean)
         ' 1. Kartu Ringkasan Metrik Pengisian EDOM
         lblTotalMahasiswa.Text = stats.TotalMahasiswa.ToString()
-        lblTotalSub.Text = If(
-            String.IsNullOrWhiteSpace(selectedKelas),
-            "Total mahasiswa yang diajar",
-            $"Total mahasiswa kelas {selectedKelas}"
-        )
+        lblTotalSub.Text = If(adaFilter, "Total mahasiswa sesuai filter", "Total mahasiswa yang diajar")
         lblSudahMengisi.Text = stats.SudahMengisi.ToString()
         lblBelumMengisi.Text = stats.BelumMengisi.ToString()
         lblPersentase.Text = $"{stats.Persentase:0.0}%"
@@ -201,66 +256,66 @@ Public Class dashboard_dosen
                 If(mk.RataRataSkor > 0, mk.RataRataSkor.ToString("0.00"), "-"),
                 mk.Status
             )
-            dgvMataKuliahDiajar.Rows(rowIndex).Tag = mk.Kelas
+            dgvMataKuliahDiajar.Rows(rowIndex).Tag = mk
             noMk += 1
         Next
         dgvMataKuliahDiajar.ClearSelection()
 
         ' Update status label jika tidak ada data pengisian
         If stats.DaftarFeedback.Count = 0 Then
-            lblFeedbackSub.Text = "Belum ada mahasiswa yang mengisi EDOM untuk filter kelas ini."
+            lblFeedbackSub.Text = "Belum ada mahasiswa yang mengisi EDOM untuk filter ini."
         Else
-            lblFeedbackSub.Text = $"Menampilkan {stats.DaftarFeedback.Count} respon evaluasi mahasiswa."
+            lblFeedbackSub.Text = $"Menampilkan {stats.DaftarFeedback.Count} respon evaluasi mahasiswa ({DeskripsiCakupan()})."
         End If
     End Sub
 
     ' ---------- Event Handlers: Dropdown List & Filter ----------
 
+    ' Ganti mata kuliah -> daftar kelas disesuaikan, kelas yang sedang dipilih dipertahankan kalau masih ada.
     Private Async Sub cmbMataKuliah_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbMataKuliah.SelectedIndexChanged
         If isFiltering Then Return
 
-        Dim selected = TryCast(cmbMataKuliah.SelectedItem, MataKuliahComboItem)
-        If selected Is Nothing Then Return
+        PopulateKelas(SelectedKelas())
+        Await LoadStatistikAsync()
+    End Sub
 
-        Dim kelasFilter As String = If(Not String.IsNullOrWhiteSpace(selected.Kelas), selected.Kelas, Nothing)
-        Await LoadStatistikAsync(kelasFilter)
+    Private Async Sub cmbKelas_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbKelas.SelectedIndexChanged
+        If isFiltering Then Return
+        Await LoadStatistikAsync()
     End Sub
 
     Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
         If loadingData Then Return
-
-        Dim selected = TryCast(cmbMataKuliah.SelectedItem, MataKuliahComboItem)
-        Dim previousKelas As String = If(selected IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(selected.Kelas), selected.Kelas, Nothing)
 
         If currentDosen Is Nothing Then
             Await LoadDashboardAsync()
             Return
         End If
 
+        Dim mkSebelumnya As String = SelectedMataKuliah()
+        Dim kelasSebelumnya As String = SelectedKelas()
+
         Try
             currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(currentDosen.Id))
-            PopulateDropdownMataKuliah(previousKelas)
+            PopulateFilters(mkSebelumnya, kelasSebelumnya)
         Catch
         End Try
 
-        Dim currentSelected = TryCast(cmbMataKuliah.SelectedItem, MataKuliahComboItem)
-        Dim kelasFilter As String = If(currentSelected IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(currentSelected.Kelas), currentSelected.Kelas, Nothing)
-        Await LoadStatistikAsync(kelasFilter)
+        Await LoadStatistikAsync()
     End Sub
 
     Private Async Sub btnRetry_Click(sender As Object, e As EventArgs) Handles btnRetry.Click
         Await LoadDashboardAsync()
     End Sub
 
-    ' Membuka rata-rata nilai setiap butir instrumen EDOM, mengikuti filter kelas yang dipilih.
+    ' Membuka rata-rata nilai setiap butir instrumen EDOM, mengikuti filter mata kuliah & kelas yang dipilih.
     Private Sub btnRincianButir_Click(sender As Object, e As EventArgs) Handles btnRincianButir.Click
         If currentDosen Is Nothing Then Return
 
-        Dim selected = TryCast(cmbMataKuliah.SelectedItem, MataKuliahComboItem)
-        Dim kelasFilter As String = If(selected IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(selected.Kelas), selected.Kelas, Nothing)
-        Dim cakupan As String = If(Not String.IsNullOrWhiteSpace(kelasFilter), $"Kelas {kelasFilter}", "Seluruh kelas yang diajar")
+        Dim mk As String = SelectedMataKuliah()
+        Dim kelas As String = SelectedKelas()
 
-        Using dlg As New FormRincianButir(currentDosen, kelasFilter, cakupan)
+        Using dlg As New FormRincianButir(currentDosen, kelas, mk, DeskripsiCakupan())
             dlg.ShowDialog(Me)
         End Using
     End Sub
@@ -291,21 +346,16 @@ Public Class dashboard_dosen
         End If
     End Sub
 
-    ' Jika memilih baris di tabel mata kuliah, dropdown otomatis menyesuaikan ke kelas tersebut
-    Private Sub dgvMataKuliahDiajar_CellDoubleClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvMataKuliahDiajar.CellDoubleClick
+    ' Klik dua kali baris di tabel mata kuliah -> filter otomatis diisi mata kuliah & kelas baris tersebut.
+    Private Async Sub dgvMataKuliahDiajar_CellDoubleClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvMataKuliahDiajar.CellDoubleClick
         If e.RowIndex < 0 Then Return
 
-        Dim targetKelas As String = TryCast(dgvMataKuliahDiajar.Rows(e.RowIndex).Tag, String)
-        If Not String.IsNullOrWhiteSpace(targetKelas) Then
-            For i As Integer = 0 To cmbMataKuliah.Items.Count - 1
-                Dim item = TryCast(cmbMataKuliah.Items(i), MataKuliahComboItem)
-                If item IsNot Nothing AndAlso String.Equals(item.Kelas, targetKelas, StringComparison.OrdinalIgnoreCase) Then
-                    cmbMataKuliah.SelectedIndex = i
-                    SwitchSection(isStatistik:=True)
-                    Exit For
-                End If
-            Next
-        End If
+        Dim mk = TryCast(dgvMataKuliahDiajar.Rows(e.RowIndex).Tag, DosenMkStatistik)
+        If mk Is Nothing Then Return
+
+        PopulateFilters(If(mk.Nama, "").Trim(), mk.Kelas)
+        SwitchSection(isStatistik:=True)
+        Await LoadStatistikAsync()
     End Sub
 
     ' ---------- UI States & Styling ----------
@@ -393,11 +443,15 @@ Public Class dashboard_dosen
 
 End Class
 
-' Helper Item untuk Dropdown ComboBox Kelas / Mata Kuliah
-Public Class MataKuliahComboItem
-    Public Property Id As Integer
-    Public Property Kelas As String
-    Public Property DisplayText As String
+' Item dropdown filter: Value kosong = "Semua".
+Public Class FilterOption
+    Public ReadOnly Property Value As String
+    Public ReadOnly Property DisplayText As String
+
+    Public Sub New(value As String, displayText As String)
+        Me.Value = If(value, "")
+        Me.DisplayText = displayText
+    End Sub
 
     Public Overrides Function ToString() As String
         Return DisplayText
