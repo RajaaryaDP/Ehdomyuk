@@ -71,6 +71,14 @@ Partial Class dashboard_dosen
     Friend WithEvents lblSosialTitle As Label
     Friend WithEvents lblSosialVal As Label
 
+    Friend WithEvents pnlFuzzyChartCard As Panel
+    Friend WithEvents lblFuzzyTitle As Label
+    Friend WithEvents lblFuzzySub As Label
+    Friend WithEvents fuzzyChart As FuzzyTsukamotoChartControl
+    Friend WithEvents lblFuzzyRulesSummary As Label
+    Friend WithEvents pnlSpacerScore As Panel
+    Friend WithEvents pnlSpacerChart As Panel
+
     Friend WithEvents pnlFeedbackSection As Panel
     Friend WithEvents lblFeedbackTitle As Label
     Friend WithEvents btnRincianButir As Button
@@ -116,6 +124,13 @@ Partial Class dashboard_dosen
         pnlMainContent = New Panel()
         pnlStatistikView = New Panel()
         pnlFeedbackSection = New Panel()
+        pnlSpacerChart = New Panel()
+        pnlFuzzyChartCard = New Panel()
+        lblFuzzyTitle = New Label()
+        lblFuzzySub = New Label()
+        fuzzyChart = New FuzzyTsukamotoChartControl()
+        lblFuzzyRulesSummary = New Label()
+        pnlSpacerScore = New Panel()
         btnRincianButir = New Button()
         dgvFeedback = New DataGridView()
         colFNo = New DataGridViewTextBoxColumn()
@@ -187,6 +202,7 @@ Partial Class dashboard_dosen
         sidebar.SuspendLayout()
         pnlMainContent.SuspendLayout()
         pnlStatistikView.SuspendLayout()
+        pnlFuzzyChartCard.SuspendLayout()
         pnlFeedbackSection.SuspendLayout()
         CType(dgvFeedback, ComponentModel.ISupportInitialize).BeginInit()
         pnlScoreCard.SuspendLayout()
@@ -353,7 +369,11 @@ Partial Class dashboard_dosen
         ' 
         ' pnlStatistikView
         ' 
+        pnlStatistikView.AutoScroll = True
         pnlStatistikView.Controls.Add(pnlFeedbackSection)
+        pnlStatistikView.Controls.Add(pnlSpacerChart)
+        pnlStatistikView.Controls.Add(pnlFuzzyChartCard)
+        pnlStatistikView.Controls.Add(pnlSpacerScore)
         pnlStatistikView.Controls.Add(pnlScoreCard)
         pnlStatistikView.Controls.Add(tblMetricCards)
         pnlStatistikView.Dock = DockStyle.Fill
@@ -363,6 +383,82 @@ Partial Class dashboard_dosen
         pnlStatistikView.Size = New Size(1129, 772)
         pnlStatistikView.TabIndex = 2
         ' 
+        ' pnlSpacerScore
+        ' 
+        pnlSpacerScore.BackColor = Color.Transparent
+        pnlSpacerScore.Dock = DockStyle.Top
+        pnlSpacerScore.Location = New Point(0, 266)
+        pnlSpacerScore.Name = "pnlSpacerScore"
+        pnlSpacerScore.Size = New Size(1129, 14)
+        pnlSpacerScore.TabIndex = 3
+        ' 
+        ' pnlFuzzyChartCard
+        ' 
+        pnlFuzzyChartCard.BackColor = Color.White
+        pnlFuzzyChartCard.Controls.Add(lblFuzzyTitle)
+        pnlFuzzyChartCard.Controls.Add(lblFuzzySub)
+        pnlFuzzyChartCard.Controls.Add(fuzzyChart)
+        pnlFuzzyChartCard.Controls.Add(lblFuzzyRulesSummary)
+        pnlFuzzyChartCard.Dock = DockStyle.Top
+        pnlFuzzyChartCard.Location = New Point(0, 280)
+        pnlFuzzyChartCard.Name = "pnlFuzzyChartCard"
+        pnlFuzzyChartCard.Padding = New Padding(20, 16, 20, 16)
+        pnlFuzzyChartCard.Size = New Size(1129, 648)
+        pnlFuzzyChartCard.TabIndex = 4
+        ' 
+        ' lblFuzzyTitle
+        ' 
+        lblFuzzyTitle.AutoSize = True
+        lblFuzzyTitle.Font = New Font("Segoe UI Semibold", 11F, FontStyle.Bold)
+        lblFuzzyTitle.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
+        lblFuzzyTitle.Location = New Point(20, 14)
+        lblFuzzyTitle.Name = "lblFuzzyTitle"
+        lblFuzzyTitle.Size = New Size(380, 25)
+        lblFuzzyTitle.TabIndex = 0
+        lblFuzzyTitle.Text = "Grafik Fuzzy Tsukamoto (Fuzzifikasi Input & Output)"
+        ' 
+        ' lblFuzzySub
+        ' 
+        lblFuzzySub.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+        lblFuzzySub.AutoEllipsis = True
+        lblFuzzySub.Font = New Font("Segoe UI", 9F)
+        lblFuzzySub.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
+        lblFuzzySub.Location = New Point(22, 42)
+        lblFuzzySub.Name = "lblFuzzySub"
+        lblFuzzySub.Size = New Size(1087, 22)
+        lblFuzzySub.TabIndex = 1
+        lblFuzzySub.Text = "Pemetaan skor 4 kompetensi (1-5) ke kurva input dan kurva output monoton hingga nilai defuzzifikasi Z (0-100)"
+        ' 
+        ' fuzzyChart
+        ' 
+        fuzzyChart.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+        fuzzyChart.BackColor = Color.White
+        fuzzyChart.Location = New Point(20, 72)
+        fuzzyChart.Name = "fuzzyChart"
+        fuzzyChart.Size = New Size(1089, 528)
+        fuzzyChart.TabIndex = 2
+        ' 
+        ' lblFuzzyRulesSummary
+        ' 
+        lblFuzzyRulesSummary.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+        lblFuzzyRulesSummary.AutoEllipsis = True
+        lblFuzzyRulesSummary.Font = New Font("Segoe UI", 8.5F)
+        lblFuzzyRulesSummary.ForeColor = Color.FromArgb(CByte(73), CByte(80), CByte(87))
+        lblFuzzyRulesSummary.Location = New Point(22, 608)
+        lblFuzzyRulesSummary.Name = "lblFuzzyRulesSummary"
+        lblFuzzyRulesSummary.Size = New Size(1087, 24)
+        lblFuzzyRulesSummary.TabIndex = 3
+        lblFuzzyRulesSummary.Text = "Menunggu data pengisian EDOM..."
+        ' 
+        ' pnlSpacerChart
+        ' 
+        pnlSpacerChart.BackColor = Color.Transparent
+        pnlSpacerChart.Dock = DockStyle.Top
+        pnlSpacerChart.Location = New Point(0, 684)
+        pnlSpacerChart.Name = "pnlSpacerChart"
+        pnlSpacerChart.Size = New Size(1129, 14)
+        pnlSpacerChart.TabIndex = 5
+        ' 
         ' pnlFeedbackSection
         ' 
         pnlFeedbackSection.BackColor = Color.White
@@ -370,12 +466,12 @@ Partial Class dashboard_dosen
         pnlFeedbackSection.Controls.Add(dgvFeedback)
         pnlFeedbackSection.Controls.Add(lblFeedbackSub)
         pnlFeedbackSection.Controls.Add(lblFeedbackTitle)
-        pnlFeedbackSection.Dock = DockStyle.Fill
-        pnlFeedbackSection.Location = New Point(0, 266)
+        pnlFeedbackSection.Dock = DockStyle.Top
+        pnlFeedbackSection.Location = New Point(0, 698)
         pnlFeedbackSection.Margin = New Padding(0, 16, 0, 0)
         pnlFeedbackSection.Name = "pnlFeedbackSection"
         pnlFeedbackSection.Padding = New Padding(20, 16, 20, 16)
-        pnlFeedbackSection.Size = New Size(1129, 490)
+        pnlFeedbackSection.Size = New Size(1129, 360)
         pnlFeedbackSection.TabIndex = 2
         ' 
         ' btnRincianButir
@@ -404,7 +500,7 @@ Partial Class dashboard_dosen
         dgvFeedback.Location = New Point(20, 74)
         dgvFeedback.Name = "dgvFeedback"
         dgvFeedback.RowHeadersWidth = 51
-        dgvFeedback.Size = New Size(1089, 396)
+        dgvFeedback.Size = New Size(1089, 266)
         dgvFeedback.TabIndex = 2
         ' 
         ' colFNo
@@ -1180,6 +1276,8 @@ Partial Class dashboard_dosen
         sidebar.PerformLayout()
         pnlMainContent.ResumeLayout(False)
         pnlStatistikView.ResumeLayout(False)
+        pnlFuzzyChartCard.ResumeLayout(False)
+        pnlFuzzyChartCard.PerformLayout()
         pnlFeedbackSection.ResumeLayout(False)
         pnlFeedbackSection.PerformLayout()
         CType(dgvFeedback, ComponentModel.ISupportInitialize).EndInit()

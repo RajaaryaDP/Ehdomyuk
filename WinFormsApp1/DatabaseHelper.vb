@@ -1849,12 +1849,58 @@ Public Module DatabaseHelper
             )
             stats.NilaiFuzzy = hasilFuzzy.NilaiZ
             stats.PredikatFuzzy = hasilFuzzy.Predikat
+            stats.DetailFuzzy = EvaluasiFuzzyTsukamoto(
+                stats.SkorPedagogik,
+                stats.SkorProfesional,
+                stats.SkorKepribadian,
+                stats.SkorSosial
+            )
+            If stats.DetailFuzzy.HasData Then
+                stats.DetailFuzzy.NilaiZ = stats.NilaiFuzzy
+                stats.DetailFuzzy.Predikat = stats.PredikatFuzzy
+            End If
         Else
             stats.NilaiFuzzy = 0
             stats.PredikatFuzzy = "Belum Ada Nilai"
+            stats.DetailFuzzy = New FuzzyTsukamotoDetail()
         End If
 
         Return stats
+    End Function
+
+    ' Sidik jari ringan untuk mendeteksi penambahan/perubahan pengisian EDOM atau mata kuliah dosen di database.
+    Public Function GetFingerprintEdomDosen(dosenId As Integer) As String
+        Const query As String =
+            "SELECT " &
+            "  COUNT(p.id) AS cnt, " &
+            "  COALESCE(MAX(p.id), 0) AS max_id, " &
+            "  COALESCE(DATE_FORMAT(MAX(p.diisi_pada), '%Y-%m-%d %H:%i:%s'), '') AS max_ts, " &
+            "  COALESCE(SUM(COALESCE(p.skor_pedagogik, 0) + COALESCE(p.skor_profesional, 0) + COALESCE(p.skor_kepribadian, 0) + COALESCE(p.skor_sosial, 0) + COALESCE(p.nilai_rata_rata, 0)), 0) AS sum_skor, " &
+            "  (SELECT COUNT(*) FROM mata_kuliah WHERE dosen_id = @dosenId) AS mk_cnt " &
+            "FROM edom_pengisian p " &
+            "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
+            "WHERE mk.dosen_id = @dosenId"
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            Using cmd As New MySqlCommand(query, connection)
+                cmd.Parameters.AddWithValue("@dosenId", dosenId)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    If reader.Read() Then
+                        Dim cnt As Long = Convert.ToInt64(reader("cnt"))
+                        Dim maxId As Long = Convert.ToInt64(reader("max_id"))
+                        Dim maxTs As String = reader.GetString("max_ts")
+                        Dim sumSkor As Double = Convert.ToDouble(reader("sum_skor"))
+                        Dim mkCnt As Long = Convert.ToInt64(reader("mk_cnt"))
+                        Return $"{cnt}|{maxId}|{maxTs}|{sumSkor.ToString("0.0000", CultureInfo.InvariantCulture)}|{mkCnt}"
+                    End If
+                End Using
+            End Using
+        End Using
+
+        Return "0|0||0.0000|0"
     End Function
 
     ' Memanggil backend Python edom.py untuk menghitung nilai defuzzifikasi Z (0..100) & predikat Fuzzy Tsukamoto.
@@ -1931,12 +1977,43 @@ Public Module DatabaseHelper
         sos As Double
     ) As (NilaiZ As Double, Predikat As String)
 
-        Dim mu As Double()() = {
-            New Double() {MuKurang(ped), MuCukup(ped), MuBaik(ped)},
-            New Double() {MuKurang(prof), MuCukup(prof), MuBaik(prof)},
-            New Double() {MuKurang(kep), MuCukup(kep), MuBaik(kep)},
-            New Double() {MuKurang(sos), MuCukup(sos), MuBaik(sos)}
-        }
+        Dim detail As FuzzyTsukamotoDetail = EvaluasiFuzzyTsukamoto(ped, prof, kep, sos)
+        Return (detail.NilaiZ, detail.Predikat)
+    End Function
+
+    ' Menghitung seluruh tahapan Fuzzy Tsukamoto (fuzzifikasi, aturan aktif 81 aturan, inferensi z, dan defuzzifikasi)
+    ' sesuai edom.py agar grafik dan rincian perhitungan selalu sinkron.
+    Public Function EvaluasiFuzzyTsukamoto(
+        ped As Double,
+        prof As Double,
+        kep As Double,
+        sos As Double
+    ) As FuzzyTsukamotoDetail
+
+        Dim detail As New FuzzyTsukamotoDetail()
+        If ped <= 0 OrElse prof <= 0 OrElse kep <= 0 OrElse sos <= 0 Then
+            Return detail
+        End If
+
+        Dim namaKategori As String() = {"Pedagogik", "Profesional", "Kepribadian", "Sosial"}
+        Dim skorInput As Double() = {ped, prof, kep, sos}
+        Dim mu(3)() As Double
+
+        For i As Integer = 0 To 3
+            Dim x As Double = skorInput(i)
+            Dim mk As Double = MuKurang(x)
+            Dim mc As Double = MuCukup(x)
+            Dim mb As Double = MuBaik(x)
+            mu(i) = New Double() {mk, mc, mb}
+
+            detail.Inputs.Add(New FuzzyInputKompetensi With {
+                .Nama = namaKategori(i),
+                .Skor = Math.Round(x, 2),
+                .MuKurang = mk,
+                .MuCukup = mc,
+                .MuBaik = mb
+            })
+        Next
 
         ' 81 aturan kesimpulan sesuai ATURAN di edom.py (0 = kurang, 1 = cukup, 2 = baik)
         Dim kesimpulan81 As Integer() = {
@@ -1951,6 +2028,8 @@ Public Module DatabaseHelper
             1, 1, 2, 1, 2, 2, 2, 2, 2
         }
 
+        Dim labelFull As String() = {"kurang", "cukup", "baik"}
+        Dim labelShort As String() = {"K", "C", "B"}
         Dim totalAlpha As Double = 0
         Dim totalAlphaZ As Double = 0
         Dim idx As Integer = 0
@@ -1964,13 +2043,17 @@ Public Module DatabaseHelper
                             Math.Min(mu(2)(iKep), mu(3)(iSos))
                         )
                         Dim outClass As Integer = kesimpulan81(idx)
-                        Dim z As Double
-                        If outClass = 0 Then
-                            z = 50.0 - 25.0 * alpha
-                        ElseIf outClass = 1 Then
-                            z = 50.0 + 25.0 * alpha
-                        Else
-                            z = 75.0 + 25.0 * alpha
+                        Dim z As Double = HitungZOutput(outClass, alpha)
+
+                        If alpha > 0 Then
+                            detail.AturanAktif.Add(New FuzzyAturanAktif With {
+                                .Nomor = idx + 1,
+                                .KondisiSingkat = $"{labelShort(iPed)},{labelShort(iProf)},{labelShort(iKep)},{labelShort(iSos)}",
+                                .KondisiLengkap = $"Ped={labelFull(iPed)}, Prof={labelFull(iProf)}, Kep={labelFull(iKep)}, Sos={labelFull(iSos)}",
+                                .Kesimpulan = labelFull(outClass),
+                                .Alpha = alpha,
+                                .Z = z
+                            })
                         End If
 
                         totalAlpha += alpha
@@ -1981,30 +2064,41 @@ Public Module DatabaseHelper
             Next
         Next
 
-        If totalAlpha <= 0 Then Return (0.0, "Belum Ada Nilai")
-        Dim zAkhir As Double = Math.Round(totalAlphaZ / totalAlpha, 2)
-        Return (zAkhir, PredikatFuzzyTsukamoto(zAkhir))
+        If totalAlpha <= 0 Then Return detail
+
+        detail.HasData = True
+        detail.TotalAlpha = totalAlpha
+        detail.TotalAlphaZ = totalAlphaZ
+        detail.NilaiZ = Math.Round(totalAlphaZ / totalAlpha, 2)
+        detail.Predikat = PredikatFuzzyTsukamoto(detail.NilaiZ)
+        Return detail
     End Function
 
-    Private Function MuKurang(x As Double) As Double
+    Friend Function HitungZOutput(kelasOutput As Integer, alpha As Double) As Double
+        If kelasOutput = 0 Then Return 50.0 - 25.0 * alpha
+        If kelasOutput = 1 Then Return 50.0 + 25.0 * alpha
+        Return 75.0 + 25.0 * alpha
+    End Function
+
+    Public Function MuKurang(x As Double) As Double
         If x <= 1.0 Then Return 1.0
         If x < 3.0 Then Return (3.0 - x) / 2.0
         Return 0.0
     End Function
 
-    Private Function MuCukup(x As Double) As Double
+    Public Function MuCukup(x As Double) As Double
         If x <= 2.0 OrElse x >= 4.0 Then Return 0.0
         If x <= 3.0 Then Return x - 2.0
         Return 4.0 - x
     End Function
 
-    Private Function MuBaik(x As Double) As Double
+    Public Function MuBaik(x As Double) As Double
         If x <= 3.0 Then Return 0.0
         If x < 5.0 Then Return (x - 3.0) / 2.0
         Return 1.0
     End Function
 
-    Private Function PredikatFuzzyTsukamoto(z As Double) As String
+    Public Function PredikatFuzzyTsukamoto(z As Double) As String
         If z < 50.0 Then Return "Kurang"
         If z < 75.0 Then Return "Cukup"
         Return "Baik"
@@ -2685,6 +2779,33 @@ Public Class EdomFeedbackItem
     Public Property Saran As String
 End Class
 
+Public Class FuzzyInputKompetensi
+    Public Property Nama As String
+    Public Property Skor As Double
+    Public Property MuKurang As Double
+    Public Property MuCukup As Double
+    Public Property MuBaik As Double
+End Class
+
+Public Class FuzzyAturanAktif
+    Public Property Nomor As Integer
+    Public Property KondisiSingkat As String
+    Public Property KondisiLengkap As String
+    Public Property Kesimpulan As String
+    Public Property Alpha As Double
+    Public Property Z As Double
+End Class
+
+Public Class FuzzyTsukamotoDetail
+    Public Property HasData As Boolean
+    Public Property Inputs As New List(Of FuzzyInputKompetensi)
+    Public Property AturanAktif As New List(Of FuzzyAturanAktif)
+    Public Property TotalAlpha As Double
+    Public Property TotalAlphaZ As Double
+    Public Property NilaiZ As Double
+    Public Property Predikat As String = "Belum Ada Nilai"
+End Class
+
 Public Class DosenEdomStatistik
     Public Property TotalMahasiswa As Integer
     Public Property SudahMengisi As Integer
@@ -2697,6 +2818,7 @@ Public Class DosenEdomStatistik
     Public Property SkorSosial As Double
     Public Property NilaiFuzzy As Double
     Public Property PredikatFuzzy As String = "Belum Ada Nilai"
+    Public Property DetailFuzzy As New FuzzyTsukamotoDetail
     Public Property PerMataKuliah As New List(Of DosenMkStatistik)
     Public Property DaftarFeedback As New List(Of EdomFeedbackItem)
 End Class

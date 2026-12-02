@@ -17,12 +17,16 @@ Public Class dashboard_dosen
     Private loadingData As Boolean
     Private reloadPending As Boolean
     Private isFiltering As Boolean
+    Private checkingUpdates As Boolean
+    Private lastEdomFingerprint As String = ""
+    Private WithEvents tmrAutoRefresh As New Timer()
 
     Public Sub New()
         InitializeComponent()
 
         StyleGrid(dgvFeedback)
         StyleGrid(dgvMataKuliahDiajar)
+        tmrAutoRefresh.Interval = 5000
     End Sub
 
     Private Async Sub dashboard_dosen_Load(sender As Object, e As EventArgs) Handles MyBase.Load
@@ -58,6 +62,7 @@ Public Class dashboard_dosen
 
             ' 4. Ambil statistik hasil pengisian EDOM (default: semua mata kuliah & kelas)
             Await LoadStatistikAsync()
+            tmrAutoRefresh.Start()
 
         Catch ex As Exception
             ShowState(DatabaseHelper.DescribeError(ex), showRetry:=True)
@@ -162,8 +167,14 @@ Public Class dashboard_dosen
                 Dim kelas As String = SelectedKelas()
                 Dim dosenId As Integer = currentDosen.Id
 
-                Dim stats As DosenEdomStatistik = Await Task.Run(Function() DatabaseHelper.GetStatistikEdomDosen(dosenId, kelas, mk))
-                RenderStatistik(stats, mk.Length > 0 OrElse kelas.Length > 0)
+                Dim result = Await Task.Run(Function()
+                                                Dim s = DatabaseHelper.GetStatistikEdomDosen(dosenId, kelas, mk)
+                                                Dim fp = DatabaseHelper.GetFingerprintEdomDosen(dosenId)
+                                                Return (Stats:=s, Fingerprint:=fp)
+                                            End Function)
+
+                lastEdomFingerprint = result.Fingerprint
+                RenderStatistik(result.Stats, mk.Length > 0 OrElse kelas.Length > 0)
                 lblLastUpdated.Text = $"Diperbarui pukul {DateTime.Now:HH.mm.ss}"
                 HideState()
             Loop While reloadPending
@@ -219,6 +230,21 @@ Public Class dashboard_dosen
         lblProfesionalVal.Text = stats.SkorProfesional.ToString("0.00")
         lblKepribadianVal.Text = stats.SkorKepribadian.ToString("0.00")
         lblSosialVal.Text = stats.SkorSosial.ToString("0.00")
+
+        ' 2b. Grafik Fuzzy Tsukamoto (Fuzzifikasi Input & Output)
+        fuzzyChart.SetData(stats.DetailFuzzy)
+        If stats.DetailFuzzy IsNot Nothing AndAlso stats.DetailFuzzy.HasData Then
+            lblFuzzySub.Text =
+                $"Perhitungan Fuzzy Tsukamoto dari {stats.SudahMengisi} pengisian ({DeskripsiCakupan()})"
+            lblFuzzyRulesSummary.Text =
+                $"Ringkasan: {stats.DetailFuzzy.AturanAktif.Count}/81 aturan aktif  •  " &
+                $"Σα = {stats.DetailFuzzy.TotalAlpha:0.000}  •  " &
+                $"Σ(α·z) = {stats.DetailFuzzy.TotalAlphaZ:0.00}  •  " &
+                $"Nilai Akhir Z = {stats.DetailFuzzy.NilaiZ:0.00} ({stats.DetailFuzzy.Predikat})"
+        Else
+            lblFuzzySub.Text = $"Belum ada nilai pengisian EDOM untuk menghitung Fuzzy Tsukamoto ({DeskripsiCakupan()})."
+            lblFuzzyRulesSummary.Text = "Grafik akan otomatis menampilkan kurva fuzzifikasi input, output monoton, dan nilai defuzzifikasi Z setelah mahasiswa mengisi EDOM."
+        End If
 
         ' 3. Tabel Detail Respon Pengisian & Feedback Mahasiswa (Kolom Kelas menggantikan Mahasiswa NIM)
         dgvFeedback.Rows.Clear()
@@ -416,6 +442,33 @@ Public Class dashboard_dosen
 
     ' ---------- Logout & Window LifeCycle ----------
 
+    Private Async Sub tmrAutoRefresh_Tick(sender As Object, e As EventArgs) Handles tmrAutoRefresh.Tick
+        If Not Visible OrElse IsDisposed OrElse loggingOut OrElse currentDosen Is Nothing OrElse loadingData OrElse checkingUpdates OrElse pnlState.Visible Then
+            Return
+        End If
+
+        checkingUpdates = True
+        Try
+            Dim dosenId As Integer = currentDosen.Id
+            Dim latestFp As String = Await Task.Run(Function() DatabaseHelper.GetFingerprintEdomDosen(dosenId))
+
+            If IsDisposed OrElse loggingOut Then Return
+            If Not String.IsNullOrEmpty(latestFp) AndAlso Not String.Equals(latestFp, lastEdomFingerprint, StringComparison.Ordinal) Then
+                Dim mkSebelumnya As String = SelectedMataKuliah()
+                Dim kelasSebelumnya As String = SelectedKelas()
+                currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(dosenId))
+                If Not IsDisposed Then
+                    PopulateFilters(mkSebelumnya, kelasSebelumnya)
+                    Await LoadStatistikAsync()
+                End If
+            End If
+        Catch
+            ' Abaikan error sementara saat pengecekan otomatis di latar belakang.
+        Finally
+            checkingUpdates = False
+        End Try
+    End Sub
+
     Private Sub btnLogout_Click(sender As Object, e As EventArgs) Handles btnLogout.Click
         Dim result As DialogResult = MessageBox.Show(
             "Apakah Anda yakin ingin keluar?",
@@ -436,6 +489,8 @@ Public Class dashboard_dosen
     End Sub
 
     Private Sub dashboard_dosen_FormClosed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed
+        tmrAutoRefresh.Stop()
+        tmrAutoRefresh.Dispose()
         If Not loggingOut Then
             Application.Exit()
         End If
