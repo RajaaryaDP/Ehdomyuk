@@ -9,7 +9,7 @@ Public Class AdminDashboard
     Private ReadOnly LowProgressColor As Color = Color.FromArgb(176, 42, 55)
 
     Public Property Username As String
-    Public Property LoginForm As Form
+    Public Property LoginForm As Form1
 
     Private loggingOut As Boolean
     Private loadingProgres As Boolean
@@ -808,6 +808,7 @@ Public Class AdminDashboard
         loggingOut = True
 
         If LoginForm IsNot Nothing Then
+            LoginForm.PrepareForLogout()
             LoginForm.Show()
         End If
 

@@ -259,7 +259,7 @@ Public Module DatabaseHelper
             EnsureMahasiswaAccount(connection, "2507411027", "Arya Dwi Prasetyo", "12345", "TI 3C")
             EnsureMahasiswaAccount(connection, "2507411086", "Arraya Andika", "12345", "TI 3C")
             EnsureMahasiswaAccount(connection, "2507411026", "Deni Dwi Prasetya", "12345", "TI 3C")
-            EnsureMahasiswaAccount(connection, "2507411023", "Fadhilah Ravid Baladewa", "12345", "TI 3C")
+            EnsureMahasiswaAccount(connection, "2507411023", "Faadhila Ravid Baladewa", "12345", "TI 3C")
             EnsureMahasiswaAccount(connection, "2507411029", "Raja Arya Darma Putra", "12345", "TI 3C")
 
             Using cmd As New MySqlCommand(
@@ -508,16 +508,6 @@ Public Module DatabaseHelper
                 insertCmd.Parameters.AddWithValue("@r", RoleMahasiswa)
                 insertCmd.Parameters.AddWithValue("@k", kelas)
                 insertCmd.ExecuteNonQuery()
-            End Using
-        Else
-            Using updateCmd As New MySqlCommand(
-                "UPDATE users SET nama = @n, password = @p, role = @r, kelas = @k WHERE username = @u", connection)
-                updateCmd.Parameters.AddWithValue("@n", nama)
-                updateCmd.Parameters.AddWithValue("@p", password)
-                updateCmd.Parameters.AddWithValue("@r", RoleMahasiswa)
-                updateCmd.Parameters.AddWithValue("@k", kelas)
-                updateCmd.Parameters.AddWithValue("@u", username)
-                updateCmd.ExecuteNonQuery()
             End Using
         End If
     End Sub
@@ -1623,20 +1613,6 @@ Public Module DatabaseHelper
             End Using
 
             If item IsNot Nothing Then Return item
-
-            ' 3. Fallback jika login via akun admin atau test dosen
-            Const queryFirst As String = "SELECT id, nidn, nama FROM dosen ORDER BY id ASC LIMIT 1"
-            Using cmd As New MySqlCommand(queryFirst, connection)
-                Using reader As MySqlDataReader = cmd.ExecuteReader()
-                    If reader.Read() Then
-                        item = New DosenItem With {
-                            .Id = reader.GetInt32("id"),
-                            .Nidn = If(reader.IsDBNull(reader.GetOrdinal("nidn")), "", reader.GetString("nidn")),
-                            .Nama = reader.GetString("nama")
-                        }
-                    End If
-                End Using
-            End Using
         End Using
 
         Return item

@@ -55,6 +55,7 @@ Partial Class Form1
         lblScaleLow = New Label()
         lblScaleHigh = New Label()
         pnlLogin = New Panel()
+        chkIngatSaya = New CheckBox()
         lblTitle = New Label()
         lblHint = New Label()
         lblNim = New Label()
@@ -100,7 +101,7 @@ Partial Class Form1
         lblBrand.ForeColor = Color.White
         lblBrand.Location = New Point(46, 75)
         lblBrand.Name = "lblBrand"
-        lblBrand.Size = New Size(238, 58)
+        lblBrand.Size = New Size(195, 58)
         lblBrand.TabIndex = 0
         lblBrand.Text = "EDOM"
         ' 
@@ -111,7 +112,7 @@ Partial Class Form1
         lblBrandSub.ForeColor = Color.FromArgb(CByte(214), CByte(226), CByte(220))
         lblBrandSub.Location = New Point(50, 147)
         lblBrandSub.Name = "lblBrandSub"
-        lblBrandSub.Size = New Size(238, 25)
+        lblBrandSub.Size = New Size(278, 25)
         lblBrandSub.TabIndex = 1
         lblBrandSub.Text = "Evaluasi Dosen oleh Mahasiswa"
         ' 
@@ -211,6 +212,7 @@ Partial Class Form1
         ' pnlLogin
         ' 
         pnlLogin.BackColor = Color.FromArgb(CByte(250), CByte(248), CByte(243))
+        pnlLogin.Controls.Add(chkIngatSaya)
         pnlLogin.Controls.Add(lblTitle)
         pnlLogin.Controls.Add(lblHint)
         pnlLogin.Controls.Add(lblNim)
@@ -227,6 +229,17 @@ Partial Class Form1
         pnlLogin.Name = "pnlLogin"
         pnlLogin.Size = New Size(618, 747)
         pnlLogin.TabIndex = 0
+        ' 
+        ' chkIngatSaya
+        ' 
+        chkIngatSaya.AutoSize = True
+        chkIngatSaya.ForeColor = Color.FromArgb(CByte(84), CByte(90), CByte(86))
+        chkIngatSaya.Location = New Point(259, 472)
+        chkIngatSaya.Name = "chkIngatSaya"
+        chkIngatSaya.Size = New Size(100, 24)
+        chkIngatSaya.TabIndex = 7
+        chkIngatSaya.Text = "Ingat Saya"
+        chkIngatSaya.UseVisualStyleBackColor = True
         ' 
         ' lblTitle
         ' 
@@ -246,9 +259,9 @@ Partial Class Form1
         lblHint.ForeColor = Color.FromArgb(CByte(84), CByte(90), CByte(86))
         lblHint.Location = New Point(80, 192)
         lblHint.Name = "lblHint"
-        lblHint.Size = New Size(394, 23)
+        lblHint.Size = New Size(508, 23)
         lblHint.TabIndex = 1
-        lblHint.Text = "Gunakan NIM dan password akun akademik Anda."
+        lblHint.Text = "Masukkan NIM/NIP dan password akun Anda untuk melanjutkan."
         ' 
         ' lblNim
         ' 
@@ -257,9 +270,9 @@ Partial Class Form1
         lblNim.ForeColor = Color.FromArgb(CByte(31), CByte(36), CByte(33))
         lblNim.Location = New Point(80, 261)
         lblNim.Name = "lblNim"
-        lblNim.Size = New Size(140, 23)
+        lblNim.Size = New Size(89, 23)
         lblNim.TabIndex = 2
-        lblNim.Text = "NIM / Username"
+        lblNim.Text = "NIM / NIP"
         ' 
         ' pnlNimBox
         ' 
@@ -404,4 +417,6 @@ Partial Class Form1
         pnlPasswordBox.PerformLayout()
         ResumeLayout(False)
     End Sub
+
+    Friend WithEvents chkIngatSaya As CheckBox
 End Class

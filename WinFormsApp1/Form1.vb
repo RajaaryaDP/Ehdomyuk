@@ -9,8 +9,27 @@ Public Class Form1
     Private _nimInvalid As Boolean
     Private _passwordInvalid As Boolean
 
+    Private ReadOnly RememberFile As String =
+    IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "EDOM",
+        "remember.txt"
+    )
+
     Public Sub New()
         InitializeComponent()
+        LoadRememberedUsername()
+
+    End Sub
+
+    Private Sub LoadRememberedUsername()
+        txtNim.Clear()
+        chkIngatSaya.Checked = False
+
+        If IO.File.Exists(RememberFile) Then
+            txtNim.Text = IO.File.ReadAllText(RememberFile)
+            chkIngatSaya.Checked = True
+        End If
     End Sub
 
     Private Sub Form1_Shown(sender As Object, e As EventArgs) Handles MyBase.Shown
@@ -142,6 +161,7 @@ Public Class Form1
             Return
         End If
 
+        SaveRememberedUsername(nim)
         OpenDashboard(nim, role)
     End Sub
 
@@ -198,6 +218,25 @@ Public Class Form1
         _passwordInvalid = False
         pnlNimBox.Invalidate()
         pnlPasswordBox.Invalidate()
+    End Sub
+
+    Private Sub SaveRememberedUsername(username As String)
+        Dim folder As String = IO.Path.GetDirectoryName(RememberFile)
+
+        If chkIngatSaya.Checked Then
+            IO.Directory.CreateDirectory(folder)
+            IO.File.WriteAllText(RememberFile, username)
+        Else
+            If IO.File.Exists(RememberFile) Then
+                IO.File.Delete(RememberFile)
+            End If
+        End If
+    End Sub
+
+    Public Sub PrepareForLogout()
+        If Not chkIngatSaya.Checked Then
+            txtNim.Clear()
+        End If
     End Sub
 
 End Class

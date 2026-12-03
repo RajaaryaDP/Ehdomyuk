@@ -7,7 +7,7 @@ Public Class Dashboard
     Private ReadOnly InactiveMenuColor As Color = Color.FromArgb(46, 82, 72)
 
     Public Property Username As String
-    Public Property LoginForm As Form
+    Public Property LoginForm As Form1
 
     Private loggingOut As Boolean
     Private navigating As Boolean
@@ -164,6 +164,7 @@ Public Class Dashboard
         loggingOut = True
 
         If LoginForm IsNot Nothing Then
+            LoginForm.PrepareForLogout()
             LoginForm.Show()
         End If
 
