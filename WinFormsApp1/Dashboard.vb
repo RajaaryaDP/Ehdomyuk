@@ -12,10 +12,40 @@ Public Class Dashboard
     Private loggingOut As Boolean
     Private navigating As Boolean
     Private loadingData As Boolean
+    Private initializingPeriode As Boolean
     Private currentKelas As String = "TI 3C"
+    Private lastTotalTersedia As Integer = -1
 
     Public Sub New()
         InitializeComponent()
+
+        initializingPeriode = True
+        For Each p In DatabaseHelper.DaftarPeriodeSemester
+            cmbPeriode.Items.Add(New PeriodeOption(p.Kode, p.Label))
+        Next
+        If cmbPeriode.Items.Count > 0 Then
+            cmbPeriode.SelectedIndex = 0
+        End If
+        initializingPeriode = False
+    End Sub
+
+    Public ReadOnly Property SelectedPeriode As String
+        Get
+            Dim opt = TryCast(cmbPeriode.SelectedItem, PeriodeOption)
+            Return If(opt IsNot Nothing, opt.Kode, DatabaseHelper.PeriodeGanjilDefault)
+        End Get
+    End Property
+
+    Public Sub SetSelectedPeriode(periode As String)
+        initializingPeriode = True
+        For i As Integer = 0 To cmbPeriode.Items.Count - 1
+            Dim opt = TryCast(cmbPeriode.Items(i), PeriodeOption)
+            If opt IsNot Nothing AndAlso String.Equals(opt.Kode, periode, StringComparison.OrdinalIgnoreCase) Then
+                cmbPeriode.SelectedIndex = i
+                Exit For
+            End If
+        Next
+        initializingPeriode = False
     End Sub
 
     Private Async Sub Dashboard_Load(
@@ -38,8 +68,20 @@ Public Class Dashboard
                 End Sub
         Next
 
-        lblAnnouncement.BorderStyle = BorderStyle.FixedSingle
-        lblAnnouncement.Padding = New Padding(12)
+        lblAnnouncement.BorderStyle = BorderStyle.None
+        lblAnnouncement.Padding = New Padding(16, 14, 16, 14)
+        AddHandler lblAnnouncement.Paint,
+            Sub(paintSender As Object, paintArgs As PaintEventArgs)
+                Using borderPen As New Pen(Color.FromArgb(215, 224, 219), 1)
+                    paintArgs.Graphics.DrawRectangle(
+                        borderPen,
+                        0,
+                        0,
+                        lblAnnouncement.Width - 1,
+                        lblAnnouncement.Height - 1
+                    )
+                End Using
+            End Sub
 
         dgvSchedule.RowTemplate.Height = 38
         dgvSchedule.ColumnHeadersHeight = 40
@@ -59,12 +101,19 @@ Public Class Dashboard
         Await RefreshDashboardAsync()
     End Sub
 
+    Private Async Sub cmbPeriode_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbPeriode.SelectedIndexChanged
+        If initializingPeriode Then Return
+        Await RefreshDashboardAsync()
+    End Sub
+
     Public Async Function RefreshDashboardAsync() As Task
         If loadingData Then Return
         loadingData = True
         btnRefresh.Enabled = False
+        cmbPeriode.Enabled = False
 
         Try
+            Dim periodeAktif As String = SelectedPeriode
             Dim profil As UserProfilItem =
                 Await Task.Run(Function() DatabaseHelper.GetUserProfil(Username))
 
@@ -73,10 +122,9 @@ Public Class Dashboard
             currentKelas = If(String.IsNullOrWhiteSpace(profil.Kelas), "TI 3C", profil.Kelas)
 
             lblWelcome.Text = $"Selamat datang, {displayName}"
-            lblInfo.Text =
-                $"NIM: {Username}  |  Kelas: {currentKelas}  |  Diperbarui pukul {DateTime.Now:HH.mm.ss}"
+            lblInfo.Text = $"NIM: {Username}  •  Kelas: {currentKelas}  •  Diperbarui {DateTime.Now:HH.mm.ss}"
 
-            Await LoadEdomDashboardAsync()
+            Await LoadEdomDashboardAsync(periodeAktif)
         Catch ex As Exception
             dgvSchedule.Rows.Clear()
             lblIpkValue.Text = "-"
@@ -92,7 +140,9 @@ Public Class Dashboard
         Finally
             loadingData = False
             btnRefresh.Enabled = True
+            cmbPeriode.Enabled = True
             dgvSchedule.ClearSelection()
+            dgvSchedule.Invalidate()
         End Try
     End Function
 
@@ -130,6 +180,7 @@ Public Class Dashboard
             .Username = Username,
             .LoginForm = LoginForm,
             .DashboardForm = Me,
+            .InitialPeriode = SelectedPeriode,
             .StartPosition = FormStartPosition.Manual,
             .Location = Location,
             .Size = Size,
@@ -181,9 +232,9 @@ Public Class Dashboard
         End If
     End Sub
 
-    Private Async Function LoadEdomDashboardAsync() As Task
+    Private Async Function LoadEdomDashboardAsync(periode As String) As Task
         Dim items As List(Of EdomMahasiswaItem) =
-            Await Task.Run(Function() DatabaseHelper.GetEdomMahasiswa(Username))
+            Await Task.Run(Function() DatabaseHelper.GetEdomMahasiswa(Username, periode))
 
         dgvSchedule.Rows.Clear()
 
@@ -214,12 +265,37 @@ Public Class Dashboard
             End If
         Next
 
+        lastTotalTersedia = totalTersedia
         lblIpkValue.Text = totalTersedia.ToString()
         lblSemesterValue.Text = totalSudahDiisi.ToString()
         lblCourseValue.Text = totalBelumDiisi.ToString()
 
         dgvSchedule.ClearSelection()
+        dgvSchedule.Invalidate()
     End Function
+
+    Private Sub dgvSchedule_Paint(sender As Object, e As PaintEventArgs) Handles dgvSchedule.Paint
+        If dgvSchedule.Rows.Count > 0 OrElse loadingData OrElse lastTotalTersedia < 0 Then Return
+
+        Dim emptyMessage As String = If(
+            lastTotalTersedia = 0,
+            $"Belum ada data perkuliahan atau evaluasi dosen pada {DatabaseHelper.LabelPeriode(SelectedPeriode)}.",
+            "Seluruh evaluasi dosen pada periode ini sudah selesai diisi.")
+
+        Dim area As New Rectangle(
+            16,
+            dgvSchedule.ColumnHeadersHeight + 12,
+            Math.Max(100, dgvSchedule.ClientSize.Width - 32),
+            Math.Max(40, dgvSchedule.ClientSize.Height - dgvSchedule.ColumnHeadersHeight - 24))
+
+        TextRenderer.DrawText(
+            e.Graphics,
+            emptyMessage,
+            dgvSchedule.Font,
+            area,
+            Color.FromArgb(108, 117, 125),
+            TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.WordBreak)
+    End Sub
 
     Private Async Sub dgvSchedule_CellClick(
         sender As Object,
@@ -241,4 +317,3 @@ Public Class Dashboard
     End Sub
 
 End Class
-

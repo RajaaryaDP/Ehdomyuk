@@ -17,6 +17,7 @@ Public Class dashboard_dosen
     Private loadingData As Boolean
     Private reloadPending As Boolean
     Private isFiltering As Boolean
+    Private initializingPeriode As Boolean
     Private checkingUpdates As Boolean
     Private lastEdomFingerprint As String = ""
     Private WithEvents tmrAutoRefresh As New Timer()
@@ -27,7 +28,21 @@ Public Class dashboard_dosen
         StyleGrid(dgvFeedback)
         StyleGrid(dgvMataKuliahDiajar)
         tmrAutoRefresh.Interval = 5000
+
+        initializingPeriode = True
+        For Each p In DatabaseHelper.DaftarPeriodeSemester
+            cmbPeriode.Items.Add(New PeriodeOption(p.Kode, p.Label))
+        Next
+        If cmbPeriode.Items.Count > 0 Then
+            cmbPeriode.SelectedIndex = 0
+        End If
+        initializingPeriode = False
     End Sub
+
+    Private Function SelectedPeriode() As String
+        Dim opt = TryCast(cmbPeriode.SelectedItem, PeriodeOption)
+        Return If(opt IsNot Nothing, opt.Kode, DatabaseHelper.PeriodeGanjilDefault)
+    End Function
 
     Private Async Sub dashboard_dosen_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         If String.IsNullOrWhiteSpace(Username) Then
@@ -54,8 +69,9 @@ Public Class dashboard_dosen
             lblDosenName.Text = currentDosen.Nama
             lblDosenNidn.Text = If(String.IsNullOrWhiteSpace(currentDosen.Nidn), "NIDN: -", $"NIDN: {currentDosen.Nidn}")
 
-            ' 2. Ambil daftar mata kuliah yang diajar oleh dosen ini
-            currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(currentDosen.Id))
+            ' 2. Ambil daftar mata kuliah yang diajar oleh dosen ini sesuai periode terpilih
+            Dim periodeAktif As String = SelectedPeriode()
+            currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(currentDosen.Id, periodeAktif))
 
             ' 3. Isi dropdown filter Mata Kuliah lalu Kelas
             PopulateFilters()
@@ -141,11 +157,12 @@ Public Class dashboard_dosen
     Private Function DeskripsiCakupan() As String
         Dim mk As String = SelectedMataKuliah()
         Dim kelas As String = SelectedKelas()
+        Dim periodeLabel As String = DatabaseHelper.LabelPeriode(SelectedPeriode())
 
-        If mk.Length = 0 AndAlso kelas.Length = 0 Then Return "Semua mata kuliah dan kelas yang diajar"
-        If mk.Length = 0 Then Return $"Semua mata kuliah di kelas {kelas}"
-        If kelas.Length = 0 Then Return $"{mk} (semua kelas)"
-        Return $"{mk}, kelas {kelas}"
+        If mk.Length = 0 AndAlso kelas.Length = 0 Then Return $"Semua mata kuliah ({periodeLabel})"
+        If mk.Length = 0 Then Return $"Semua mata kuliah di kelas {kelas} ({periodeLabel})"
+        If kelas.Length = 0 Then Return $"{mk} - semua kelas ({periodeLabel})"
+        Return $"{mk}, kelas {kelas} ({periodeLabel})"
     End Function
 
     Private Async Function LoadStatistikAsync() As Task
@@ -165,10 +182,11 @@ Public Class dashboard_dosen
                 reloadPending = False
                 Dim mk As String = SelectedMataKuliah()
                 Dim kelas As String = SelectedKelas()
+                Dim periodeAktif As String = SelectedPeriode()
                 Dim dosenId As Integer = currentDosen.Id
 
                 Dim result = Await Task.Run(Function()
-                                                Dim s = DatabaseHelper.GetStatistikEdomDosen(dosenId, kelas, mk)
+                                                Dim s = DatabaseHelper.GetStatistikEdomDosen(dosenId, kelas, mk, periodeAktif)
                                                 Dim fp = DatabaseHelper.GetFingerprintEdomDosen(dosenId)
                                                 Return (Stats:=s, Fingerprint:=fp)
                                             End Function)
@@ -286,16 +304,53 @@ Public Class dashboard_dosen
             noMk += 1
         Next
         dgvMataKuliahDiajar.ClearSelection()
+        dgvMataKuliahDiajar.Invalidate()
 
-        ' Update status label jika tidak ada data pengisian
-        If stats.DaftarFeedback.Count = 0 Then
+        ' Update status label jika tidak ada data pengisian / belum ada data pada semester terpilih
+        If stats.PerMataKuliah.Count = 0 Then
+            lblFeedbackSub.Text = $"Belum ada data perkuliahan atau evaluasi EDOM pada {DatabaseHelper.LabelPeriode(SelectedPeriode())}."
+        ElseIf stats.DaftarFeedback.Count = 0 Then
             lblFeedbackSub.Text = "Belum ada mahasiswa yang mengisi EDOM untuk filter ini."
         Else
             lblFeedbackSub.Text = $"Menampilkan {stats.DaftarFeedback.Count} respon evaluasi mahasiswa ({DeskripsiCakupan()})."
         End If
     End Sub
 
+    Private Sub dgvMataKuliahDiajar_Paint(sender As Object, e As PaintEventArgs) Handles dgvMataKuliahDiajar.Paint
+        If dgvMataKuliahDiajar.Rows.Count > 0 OrElse loadingData Then Return
+
+        Dim emptyMsg As String = $"Belum ada data mata kuliah yang diampu pada {DatabaseHelper.LabelPeriode(SelectedPeriode())}."
+        Dim area As New Rectangle(
+            16,
+            dgvMataKuliahDiajar.ColumnHeadersHeight + 16,
+            Math.Max(100, dgvMataKuliahDiajar.ClientSize.Width - 32),
+            Math.Max(40, dgvMataKuliahDiajar.ClientSize.Height - dgvMataKuliahDiajar.ColumnHeadersHeight - 32))
+
+        TextRenderer.DrawText(
+            e.Graphics,
+            emptyMsg,
+            dgvMataKuliahDiajar.Font,
+            area,
+            Color.FromArgb(108, 117, 125),
+            TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.WordBreak)
+    End Sub
+
     ' ---------- Event Handlers: Dropdown List & Filter ----------
+
+    Private Async Sub cmbPeriode_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbPeriode.SelectedIndexChanged
+        If initializingPeriode OrElse isFiltering Then Return
+
+        If currentDosen IsNot Nothing Then
+            Dim periodeAktif As String = SelectedPeriode()
+            Try
+                currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(currentDosen.Id, periodeAktif))
+                PopulateFilters()
+            Catch
+            End Try
+        End If
+
+        Await LoadStatistikAsync()
+    End Sub
 
     ' Ganti mata kuliah -> daftar kelas disesuaikan, kelas yang sedang dipilih dipertahankan kalau masih ada.
     Private Async Sub cmbMataKuliah_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbMataKuliah.SelectedIndexChanged
@@ -320,9 +375,10 @@ Public Class dashboard_dosen
 
         Dim mkSebelumnya As String = SelectedMataKuliah()
         Dim kelasSebelumnya As String = SelectedKelas()
+        Dim periodeAktif As String = SelectedPeriode()
 
         Try
-            currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(currentDosen.Id))
+            currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(currentDosen.Id, periodeAktif))
             PopulateFilters(mkSebelumnya, kelasSebelumnya)
         Catch
         End Try
@@ -340,8 +396,9 @@ Public Class dashboard_dosen
 
         Dim mk As String = SelectedMataKuliah()
         Dim kelas As String = SelectedKelas()
+        Dim periodeAktif As String = SelectedPeriode()
 
-        Using dlg As New FormRincianButir(currentDosen, kelas, mk, DeskripsiCakupan())
+        Using dlg As New FormRincianButir(currentDosen, kelas, mk, DeskripsiCakupan(), periodeAktif)
             dlg.ShowDialog(Me)
         End Using
     End Sub
@@ -456,7 +513,8 @@ Public Class dashboard_dosen
             If Not String.IsNullOrEmpty(latestFp) AndAlso Not String.Equals(latestFp, lastEdomFingerprint, StringComparison.Ordinal) Then
                 Dim mkSebelumnya As String = SelectedMataKuliah()
                 Dim kelasSebelumnya As String = SelectedKelas()
-                currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(dosenId))
+                Dim periodeAktif As String = SelectedPeriode()
+                currentMataKuliahList = Await Task.Run(Function() DatabaseHelper.GetMataKuliahByDosen(dosenId, periodeAktif))
                 If Not IsDisposed Then
                     PopulateFilters(mkSebelumnya, kelasSebelumnya)
                     Await LoadStatistikAsync()

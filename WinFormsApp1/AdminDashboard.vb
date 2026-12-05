@@ -36,6 +36,15 @@ Public Class AdminDashboard
         dgvPertanyaan.DefaultCellStyle.Padding = New Padding(10, 8, 6, 8)
 
         initializingProgresFilter = True
+        For Each p In DatabaseHelper.DaftarPeriodeSemester
+            cmbFilterPeriode.Items.Add(New PeriodeOption(p.Kode, p.Label))
+            cmbKelolaPeriode.Items.Add(New PeriodeOption(p.Kode, p.Label))
+        Next
+        If cmbFilterPeriode.Items.Count > 0 Then
+            cmbFilterPeriode.SelectedIndex = 0
+            cmbKelolaPeriode.SelectedIndex = 0
+        End If
+
         cmbFilterProdi.Items.Add("Semua Prodi")
         For Each prodi As String In DatabaseHelper.DaftarProdi
             cmbFilterProdi.Items.Add(prodi)
@@ -46,6 +55,27 @@ Public Class AdminDashboard
         For Each kode As String In DatabaseHelper.DaftarKompetensi
             cmbPKompetensi.Items.Add(New KompetensiOption(kode))
         Next
+    End Sub
+
+    Private Function SelectedPeriode() As String
+        Dim opt = TryCast(cmbFilterPeriode.SelectedItem, PeriodeOption)
+        Return If(opt IsNot Nothing, opt.Kode, DatabaseHelper.PeriodeGanjilDefault)
+    End Function
+
+    Private Sub SyncPeriodeDropdowns(source As ComboBox)
+        Dim chosen = TryCast(source.SelectedItem, PeriodeOption)
+        If chosen Is Nothing Then Return
+
+        Dim target As ComboBox = If(source Is cmbFilterPeriode, cmbKelolaPeriode, cmbFilterPeriode)
+        initializingProgresFilter = True
+        For i As Integer = 0 To target.Items.Count - 1
+            Dim opt = TryCast(target.Items(i), PeriodeOption)
+            If opt IsNot Nothing AndAlso String.Equals(opt.Kode, chosen.Kode, StringComparison.OrdinalIgnoreCase) Then
+                target.SelectedIndex = i
+                Exit For
+            End If
+        Next
+        initializingProgresFilter = False
     End Sub
 
     Private Async Sub AdminDashboard_Load(
@@ -96,7 +126,8 @@ Public Class AdminDashboard
         ShowProgresState("Memuat progres EDOM...", showRetry:=False)
 
         Try
-            currentRingkasanProgres = Await Task.Run(AddressOf DatabaseHelper.GetRingkasanProgres)
+            Dim periodeAktif As String = SelectedPeriode()
+            currentRingkasanProgres = Await Task.Run(Function() DatabaseHelper.GetRingkasanProgres(periodeAktif))
             RenderProgres()
             lblLastUpdated.Text = $"Diperbarui pukul {DateTime.Now:HH.mm.ss}"
         Catch ex As Exception
@@ -107,6 +138,21 @@ Public Class AdminDashboard
             btnRefresh.Enabled = True
         End Try
     End Function
+
+    Private Async Sub PeriodeFilter_Changed(
+        sender As Object,
+        e As EventArgs
+    ) Handles cmbFilterPeriode.SelectedIndexChanged, cmbKelolaPeriode.SelectedIndexChanged
+
+        If initializingProgresFilter Then Return
+        SyncPeriodeDropdowns(DirectCast(sender, ComboBox))
+
+        If pnlProgres.Visible Then
+            Await LoadProgresAsync()
+        ElseIf pnlKelola.Visible Then
+            Await LoadKelolaAsync()
+        End If
+    End Sub
 
     Private Sub ProgresFilter_Changed(
         sender As Object,
@@ -119,12 +165,13 @@ Public Class AdminDashboard
 
     Private Sub RenderProgres()
         Dim ringkasan As RingkasanProgres = currentRingkasanProgres
+        Dim labelPeriodeAktif As String = DatabaseHelper.LabelPeriode(SelectedPeriode())
         dgvProgres.Rows.Clear()
 
         If ringkasan Is Nothing OrElse ringkasan.PerMataKuliah.Count = 0 Then
-            lblProgresSummary.Text = "Belum ada mata kuliah yang bisa dievaluasi."
+            lblProgresSummary.Text = $"Belum ada data perkuliahan pada {labelPeriodeAktif}."
             ShowProgresState(
-                "Tambahkan dosen dan mata kuliah lewat menu Dosen & Mata Kuliah. Progres muncul di sini setelah mahasiswa mulai mengisi.",
+                $"Belum ada data mata kuliah atau evaluasi EDOM pada {labelPeriodeAktif}.",
                 showRetry:=False)
             Return
         End If
@@ -232,13 +279,15 @@ Public Class AdminDashboard
         pnlMkForm.Enabled = False
 
         Try
+            Dim periodeAktif As String = SelectedPeriode()
             Dim dosen As List(Of DosenItem) = Await Task.Run(AddressOf DatabaseHelper.GetDosen)
-            Dim mataKuliah As List(Of MataKuliahItem) = Await Task.Run(AddressOf DatabaseHelper.GetMataKuliah)
+            Dim mataKuliah As List(Of MataKuliahItem) = Await Task.Run(Function() DatabaseHelper.GetMataKuliah(Nothing, periodeAktif))
             Dim daftarKelas As List(Of String) = Await Task.Run(AddressOf DatabaseHelper.GetDaftarKelas)
 
             RenderKelola(dosen, mataKuliah, daftarKelas)
             pnlDosenForm.Enabled = True
             pnlMkForm.Enabled = True
+            dgvMk.Invalidate()
         Catch ex As Exception
             lblKelolaError.Text = DatabaseHelper.DescribeError(ex)
             lblKelolaError.Visible = True
@@ -289,7 +338,7 @@ Public Class AdminDashboard
         Dim message As String =
             If(grid Is dgvDosen,
                "Belum ada dosen. Isi nama di atas, lalu klik Tambah dosen.",
-               "Belum ada mata kuliah. Tambahkan dosen dulu, lalu isi form di atas.")
+               $"Belum ada data mata kuliah pada {DatabaseHelper.LabelPeriode(SelectedPeriode())}.")
 
         Dim area As New Rectangle(16, grid.ColumnHeadersHeight + 16, grid.Width - 32, 60)
         TextRenderer.DrawText(
@@ -446,8 +495,9 @@ Public Class AdminDashboard
         Dim kelas As String = cmbMkKelas.Text.Trim()
         Dim ruang As String = txtMkRuang.Text.Trim()
         Dim dosenId As Integer = DirectCast(cmbMkDosen.SelectedItem, DosenItem).Id
+        Dim periodeAktif As String = SelectedPeriode()
 
-        Await RunMkActionAsync(Sub() DatabaseHelper.AddMataKuliah(nama, kelas, ruang, dosenId))
+        Await RunMkActionAsync(Sub() DatabaseHelper.AddMataKuliah(nama, kelas, ruang, dosenId, periodeAktif))
     End Sub
 
     Private Async Sub btnMkSimpan_Click(sender As Object, e As EventArgs) Handles btnMkSimpan.Click
@@ -458,8 +508,9 @@ Public Class AdminDashboard
         Dim kelas As String = cmbMkKelas.Text.Trim()
         Dim ruang As String = txtMkRuang.Text.Trim()
         Dim dosenId As Integer = DirectCast(cmbMkDosen.SelectedItem, DosenItem).Id
+        Dim periodeAktif As String = SelectedPeriode()
 
-        Await RunMkActionAsync(Sub() DatabaseHelper.UpdateMataKuliah(id, nama, kelas, ruang, dosenId))
+        Await RunMkActionAsync(Sub() DatabaseHelper.UpdateMataKuliah(id, nama, kelas, ruang, dosenId, periodeAktif))
     End Sub
 
     Private Async Sub btnMkHapus_Click(sender As Object, e As EventArgs) Handles btnMkHapus.Click

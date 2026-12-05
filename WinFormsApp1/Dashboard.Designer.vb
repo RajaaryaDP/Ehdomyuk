@@ -26,6 +26,8 @@ Partial Class Dashboard
         lblBrandSubtitle = New Label()
         lblBrand = New Label()
         header = New Panel()
+        cmbPeriode = New ComboBox()
+        lblPeriode = New Label()
         btnRefresh = New Button()
         lblInfo = New Label()
         lblWelcome = New Label()
@@ -65,7 +67,7 @@ Partial Class Dashboard
         ' sidebar
         ' 
         sidebar.BackColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        sidebar.BorderStyle = BorderStyle.Fixed3D
+        sidebar.BorderStyle = BorderStyle.None
         sidebar.Controls.Add(Button1)
         sidebar.Controls.Add(btnLogout)
         sidebar.Controls.Add(btnDashboard)
@@ -74,7 +76,7 @@ Partial Class Dashboard
         sidebar.Dock = DockStyle.Left
         sidebar.Location = New Point(0, 0)
         sidebar.Name = "sidebar"
-        sidebar.Size = New Size(240, 562)
+        sidebar.Size = New Size(240, 720)
         sidebar.TabIndex = 0
         ' 
         ' Button1
@@ -87,11 +89,12 @@ Partial Class Dashboard
         Button1.FlatStyle = FlatStyle.Flat
         Button1.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
         Button1.ForeColor = Color.White
-        Button1.Location = New Point(-2, 191)
+        Button1.Location = New Point(0, 191)
         Button1.Name = "Button1"
+        Button1.Padding = New Padding(24, 0, 12, 0)
         Button1.Size = New Size(240, 42)
         Button1.TabIndex = 9
-        Button1.Text = "    Pengisian EDOM"
+        Button1.Text = "Pengisian EDOM"
         Button1.TextAlign = ContentAlignment.MiddleLeft
         Button1.UseVisualStyleBackColor = False
         ' 
@@ -106,7 +109,7 @@ Partial Class Dashboard
         btnLogout.FlatStyle = FlatStyle.Flat
         btnLogout.Font = New Font("Segoe UI", 10F, FontStyle.Bold)
         btnLogout.ForeColor = Color.White
-        btnLogout.Location = New Point(25, 486)
+        btnLogout.Location = New Point(25, 644)
         btnLogout.Name = "btnLogout"
         btnLogout.Size = New Size(190, 42)
         btnLogout.TabIndex = 8
@@ -123,11 +126,12 @@ Partial Class Dashboard
         btnDashboard.FlatStyle = FlatStyle.Flat
         btnDashboard.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
         btnDashboard.ForeColor = Color.White
-        btnDashboard.Location = New Point(-2, 140)
+        btnDashboard.Location = New Point(0, 140)
         btnDashboard.Name = "btnDashboard"
+        btnDashboard.Padding = New Padding(24, 0, 12, 0)
         btnDashboard.Size = New Size(240, 42)
         btnDashboard.TabIndex = 2
-        btnDashboard.Text = "    Dashboard"
+        btnDashboard.Text = "Dashboard"
         btnDashboard.TextAlign = ContentAlignment.MiddleLeft
         btnDashboard.UseVisualStyleBackColor = False
         ' 
@@ -156,32 +160,58 @@ Partial Class Dashboard
         ' header
         ' 
         header.BackColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        header.BorderStyle = BorderStyle.Fixed3D
+        header.BorderStyle = BorderStyle.None
+        header.Controls.Add(cmbPeriode)
+        header.Controls.Add(lblPeriode)
         header.Controls.Add(btnRefresh)
         header.Controls.Add(lblInfo)
         header.Controls.Add(lblWelcome)
         header.Dock = DockStyle.Top
         header.Location = New Point(240, 0)
         header.Name = "header"
-        header.Size = New Size(959, 91)
+        header.Size = New Size(1020, 88)
         header.TabIndex = 1
+        ' 
+        ' cmbPeriode
+        ' 
+        cmbPeriode.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+        cmbPeriode.Cursor = Cursors.Hand
+        cmbPeriode.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbPeriode.Font = New Font("Segoe UI", 9.5F)
+        cmbPeriode.FormattingEnabled = True
+        cmbPeriode.Location = New Point(632, 30)
+        cmbPeriode.Name = "cmbPeriode"
+        cmbPeriode.Size = New Size(218, 25)
+        cmbPeriode.TabIndex = 4
+        ' 
+        ' lblPeriode
+        ' 
+        lblPeriode.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+        lblPeriode.AutoSize = True
+        lblPeriode.Font = New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold)
+        lblPeriode.ForeColor = Color.FromArgb(CByte(214), CByte(226), CByte(220))
+        lblPeriode.Location = New Point(568, 34)
+        lblPeriode.Name = "lblPeriode"
+        lblPeriode.Size = New Size(56, 15)
+        lblPeriode.TabIndex = 3
+        lblPeriode.Text = "Periode:"
         ' 
         ' btnRefresh
         ' 
         btnRefresh.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         btnRefresh.BackColor = Color.FromArgb(CByte(46), CByte(82), CByte(72))
         btnRefresh.Cursor = Cursors.Hand
-        btnRefresh.FlatAppearance.BorderColor = Color.FromArgb(CByte(190), CByte(205), CByte(198))
+        btnRefresh.FlatAppearance.BorderColor = Color.FromArgb(CByte(114), CByte(142), CByte(109))
         btnRefresh.FlatAppearance.MouseDownBackColor = Color.FromArgb(CByte(114), CByte(142), CByte(109))
         btnRefresh.FlatAppearance.MouseOverBackColor = Color.FromArgb(CByte(88), CByte(118), CByte(84))
         btnRefresh.FlatStyle = FlatStyle.Flat
-        btnRefresh.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
+        btnRefresh.Font = New Font("Segoe UI Semibold", 9.5F, FontStyle.Bold)
         btnRefresh.ForeColor = Color.White
-        btnRefresh.Location = New Point(794, 24)
+        btnRefresh.Location = New Point(864, 25)
         btnRefresh.Name = "btnRefresh"
-        btnRefresh.Size = New Size(128, 40)
+        btnRefresh.Size = New Size(120, 36)
         btnRefresh.TabIndex = 2
-        btnRefresh.Text = "Muat ulang"
+        btnRefresh.Text = "Segarkan"
         btnRefresh.UseVisualStyleBackColor = False
         ' 
         ' lblInfo
@@ -189,22 +219,22 @@ Partial Class Dashboard
         lblInfo.AutoSize = True
         lblInfo.Font = New Font("Segoe UI", 9.5F)
         lblInfo.ForeColor = Color.FromArgb(CByte(214), CByte(226), CByte(220))
-        lblInfo.Location = New Point(37, 55)
+        lblInfo.Location = New Point(36, 52)
         lblInfo.Name = "lblInfo"
         lblInfo.Size = New Size(349, 17)
         lblInfo.TabIndex = 1
-        lblInfo.Text = "Ringkasan akademik dan jadwal perkuliahan semester aktif"
+        lblInfo.Text = "Ringkasan evaluasi perkuliahan semester aktif"
         ' 
         ' lblWelcome
         ' 
         lblWelcome.AutoSize = True
-        lblWelcome.Font = New Font("Segoe UI", 18F, FontStyle.Bold)
+        lblWelcome.Font = New Font("Segoe UI", 16.5F, FontStyle.Bold)
         lblWelcome.ForeColor = Color.White
-        lblWelcome.Location = New Point(35, 18)
+        lblWelcome.Location = New Point(35, 17)
         lblWelcome.Name = "lblWelcome"
-        lblWelcome.Size = New Size(322, 32)
+        lblWelcome.Size = New Size(300, 31)
         lblWelcome.TabIndex = 0
-        lblWelcome.Text = "Selamat datang Mahasiswa"
+        lblWelcome.Text = "Selamat datang, Mahasiswa"
         ' 
         ' content
         ' 
@@ -217,10 +247,10 @@ Partial Class Dashboard
         content.Controls.Add(pnlSummaryCards)
         content.Controls.Add(lblSummaryTitle)
         content.Dock = DockStyle.Fill
-        content.Location = New Point(240, 91)
+        content.Location = New Point(240, 88)
         content.Name = "content"
-        content.Padding = New Padding(35, 21, 35, 25)
-        content.Size = New Size(959, 471)
+        content.Padding = New Padding(36, 22, 36, 28)
+        content.Size = New Size(1020, 632)
         content.TabIndex = 2
         ' 
         ' lblAnnouncement
@@ -288,7 +318,7 @@ Partial Class Dashboard
         dgvSchedule.RowHeadersWidth = 51
         dgvSchedule.RowTemplate.Height = 46
         dgvSchedule.SelectionMode = DataGridViewSelectionMode.FullRowSelect
-        dgvSchedule.Size = New Size(872, 165)
+        dgvSchedule.Size = New Size(948, 240)
         dgvSchedule.TabIndex = 6
         ' 
         ' colJam
@@ -508,11 +538,11 @@ Partial Class Dashboard
         ' 
         AutoScaleDimensions = New SizeF(7F, 15F)
         AutoScaleMode = AutoScaleMode.Font
-        ClientSize = New Size(1199, 562)
+        ClientSize = New Size(1260, 720)
         Controls.Add(content)
         Controls.Add(header)
         Controls.Add(sidebar)
-        MinimumSize = New Size(1100, 548)
+        MinimumSize = New Size(1100, 620)
         Name = "Dashboard"
         StartPosition = FormStartPosition.CenterScreen
         Text = "EDOM - Dashboard"
@@ -539,6 +569,8 @@ Partial Class Dashboard
     Friend WithEvents btnDashboard As Button
     Friend WithEvents btnLogout As Button
     Friend WithEvents header As Panel
+    Friend WithEvents lblPeriode As Label
+    Friend WithEvents cmbPeriode As ComboBox
     Friend WithEvents btnRefresh As Button
     Friend WithEvents lblWelcome As Label
     Friend WithEvents lblInfo As Label

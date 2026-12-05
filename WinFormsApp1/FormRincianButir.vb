@@ -7,6 +7,7 @@ Public Class FormRincianButir
     Private ReadOnly _kelasFilter As String
     Private ReadOnly _mataKuliahFilter As String
     Private ReadOnly _cakupan As String
+    Private ReadOnly _periode As String
 
     Private ReadOnly WarnaUtama As Color = Color.FromArgb(30, 59, 51)
     Private ReadOnly WarnaBarisKompetensi As Color = Color.FromArgb(236, 241, 234)
@@ -18,13 +19,20 @@ Public Class FormRincianButir
 
     Private _hasil As New List(Of RataRataButirItem)
 
-    Public Sub New(dosen As DosenItem, kelasFilter As String, mataKuliahFilter As String, cakupan As String)
+    Public Sub New(
+        dosen As DosenItem,
+        kelasFilter As String,
+        mataKuliahFilter As String,
+        cakupan As String,
+        Optional periode As String = DatabaseHelper.PeriodeGanjilDefault
+    )
         InitializeComponent()
 
         _dosen = dosen
         _kelasFilter = kelasFilter
         _mataKuliahFilter = mataKuliahFilter
         _cakupan = cakupan
+        _periode = If(String.IsNullOrWhiteSpace(periode), DatabaseHelper.PeriodeGanjilDefault, periode.Trim())
 
         dashboard_dosen.StyleGrid(dgvButir)
         dgvButir.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells
@@ -60,7 +68,8 @@ Public Class FormRincianButir
             Dim dosenId As Integer = _dosen.Id
             Dim kelas As String = _kelasFilter
             Dim mk As String = _mataKuliahFilter
-            hasil = Await Task.Run(Function() DatabaseHelper.GetRataRataPerButir(dosenId, kelas, mk))
+            Dim periodeAktif As String = _periode
+            hasil = Await Task.Run(Function() DatabaseHelper.GetRataRataPerButir(dosenId, kelas, mk, periodeAktif))
         Catch ex As Exception
             TampilkanKosong(DatabaseHelper.DescribeError(ex), isError:=True)
             lblRingkasan.Text = "Data tidak dapat dimuat."

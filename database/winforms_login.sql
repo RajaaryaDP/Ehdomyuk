@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS mata_kuliah (
     nama VARCHAR(120) NOT NULL,
     prodi VARCHAR(10) NULL DEFAULT NULL,
     kelas VARCHAR(30) NULL DEFAULT NULL,
+    periode VARCHAR(30) NOT NULL DEFAULT '2026/2027 Ganjil',
     ruang VARCHAR(20) NULL,
     dosen_id INT UNSIGNED NOT NULL,
     PRIMARY KEY (id),
@@ -54,6 +55,24 @@ CREATE TABLE IF NOT EXISTS mata_kuliah (
         ON UPDATE CASCADE
         ON DELETE RESTRICT
 ) ENGINE=InnoDB;
+
+-- Pastikan kolom periode tersedia bila database lama sudah memiliki tabel mata_kuliah
+SET @col_periode_exists := (
+    SELECT COUNT(*)
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'mata_kuliah'
+      AND COLUMN_NAME = 'periode'
+);
+SET @sql_add_periode := IF(
+    @col_periode_exists = 0,
+    'ALTER TABLE mata_kuliah ADD COLUMN periode VARCHAR(30) NOT NULL DEFAULT ''2026/2027 Ganjil'' AFTER kelas',
+    'SELECT 1'
+);
+PREPARE stmt_add_periode FROM @sql_add_periode;
+EXECUTE stmt_add_periode;
+DEALLOCATE PREPARE stmt_add_periode;
+UPDATE mata_kuliah SET periode = '2026/2027 Ganjil' WHERE periode IS NULL OR TRIM(periode) = '';
 
 -- 4. Tabel Hasil Pengisian EDOM
 CREATE TABLE IF NOT EXISTS edom_pengisian (
@@ -759,7 +778,7 @@ FROM (
 WHERE NOT EXISTS (SELECT 1 FROM edom_pertanyaan);
 
 -- ============================================================================
--- DATA AKUN PENGGUNA (Admin, 5 Mahasiswa TI 3C, dan 1 Akun Dosen)
+-- DATA AKUN PENGGUNA (Admin, 5 Mahasiswa TI 3C, dan 10 Akun NIP Dosen)
 -- Password default: admin123 (admin), 12345 (semua mahasiswa), dosen123 (dosen)
 -- ============================================================================
 INSERT INTO users (username, nama, password, role, kelas, dosen_id)
@@ -771,7 +790,7 @@ VALUES
     ('2507411027', 'Arya Dwi Prasetyo',       '12345', 'mahasiswa', 'TI 3C', NULL),
     ('2507411086', 'Arraya Andika',           '12345', 'mahasiswa', 'TI 3C', NULL),
     ('2507411026', 'Deni Dwi Prasetya',       '12345', 'mahasiswa', 'TI 3C', NULL),
-    ('2507411023', 'Fadhilah Ravid Baladewa', '12345', 'mahasiswa', 'TI 3C', NULL),
+    ('2507411023', 'Faadhila Ravid Baladewa', '12345', 'mahasiswa', 'TI 3C', NULL),
     ('2507411029', 'Raja Arya Darma Putra',   '12345', 'mahasiswa', 'TI 3C', NULL)
 ON DUPLICATE KEY UPDATE
     nama = VALUES(nama),
@@ -779,11 +798,45 @@ ON DUPLICATE KEY UPDATE
     role = VALUES(role),
     kelas = VALUES(kelas);
 
--- 1 Akun Dosen untuk login (terhubung ke Asep Taufik Muharram)
+-- Perbarui gelar lengkap pada 10 dosen pengampu kelas TI 3C
+UPDATE dosen SET nama = 'Rizki Elisa Nalawati, S.T., M.T.'     WHERE TRIM(nidn) = '199201302019032018';
+UPDATE dosen SET nama = 'Risna Sari, S.Kom., M.T.I.'           WHERE TRIM(nidn) = '198502272015042001';
+UPDATE dosen SET nama = 'Anggi Mardiyono, S.Kom., M.Kom.'      WHERE TRIM(nidn) = '198606072019031011';
+UPDATE dosen SET nama = 'Asep Taufik Muharram, S.Kom., M.Kom.' WHERE TRIM(nidn) = '198410282019031005';
+UPDATE dosen SET nama = 'Fajar Septian, M.Kom.'                WHERE TRIM(nidn) = '198909092025061002';
+UPDATE dosen SET nama = 'Chairul Fikri, M.Kom'                 WHERE TRIM(nidn) = '199708172025061006';
+UPDATE dosen SET nama = 'Defiana Arnaldy, S.Tp., M.Si.'        WHERE TRIM(nidn) = '198112012015041001';
+UPDATE dosen SET nama = 'Iwan Sonjaya, S.T., M.T.'             WHERE TRIM(nidn) = '197605302008121002';
+UPDATE dosen SET nama = 'Dr. Anita Hidayati, S.Kom., M.Kom.'   WHERE TRIM(nidn) = '197908032003122003';
+UPDATE dosen SET nama = 'Bambang Warsuta, S.Kom., M.T.I.'      WHERE TRIM(nidn) = '198411292020121002';
+
+-- 10 Akun Login Dosen berbasis NIP (Password sama: dosen123)
 INSERT INTO users (username, nama, password, role, kelas, dosen_id)
-SELECT 'dosen', 'Asep Taufik Muharram', 'dosen123', 'dosen', NULL, MIN(id)
-FROM dosen WHERE LOWER(TRIM(nama)) = 'asep taufik muharram'
-HAVING MIN(id) IS NOT NULL
+SELECT TRIM(d.nidn), d.nama, 'dosen123', 'dosen', NULL, d.id
+FROM dosen d
+WHERE TRIM(d.nidn) IN (
+    '199201302019032018',
+    '198502272015042001',
+    '198606072019031011',
+    '198410282019031005',
+    '198909092025061002',
+    '199708172025061006',
+    '198112012015041001',
+    '197605302008121002',
+    '197908032003122003',
+    '198411292020121002'
+)
+ON DUPLICATE KEY UPDATE
+    nama = VALUES(nama),
+    password = VALUES(password),
+    role = VALUES(role),
+    dosen_id = VALUES(dosen_id);
+
+-- Akun fallback 'dosen' (terhubung ke Asep Taufik Muharram, S.Kom., M.Kom.)
+INSERT INTO users (username, nama, password, role, kelas, dosen_id)
+SELECT 'dosen', d.nama, 'dosen123', 'dosen', NULL, d.id
+FROM dosen d WHERE TRIM(d.nidn) = '198410282019031005'
+LIMIT 1
 ON DUPLICATE KEY UPDATE
     nama = VALUES(nama),
     role = VALUES(role),

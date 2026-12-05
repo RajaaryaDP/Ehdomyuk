@@ -7,23 +7,58 @@ Public Class pengisianEdom
     Private ReadOnly InactiveMenuColor As Color = Color.FromArgb(46, 82, 72)
 
     Public Property Username As String
-    Public Property LoginForm As Form
+    Public Property LoginForm As Form1
     Public Property DashboardForm As Dashboard
+    Public Property InitialPeriode As String = DatabaseHelper.PeriodeGanjilDefault
 
     Private loggingOut As Boolean
     Private navigatingBack As Boolean
     Private loadingData As Boolean
+    Private initializingPeriode As Boolean
 
     Public Sub New()
         InitializeComponent()
+
+        initializingPeriode = True
+        For Each p In DatabaseHelper.DaftarPeriodeSemester
+            cmbPeriode.Items.Add(New PeriodeOption(p.Kode, p.Label))
+        Next
+        If cmbPeriode.Items.Count > 0 Then
+            cmbPeriode.SelectedIndex = 0
+        End If
+        initializingPeriode = False
     End Sub
+
+    Public ReadOnly Property SelectedPeriode As String
+        Get
+            Dim opt = TryCast(cmbPeriode.SelectedItem, PeriodeOption)
+            Return If(opt IsNot Nothing, opt.Kode, DatabaseHelper.PeriodeGanjilDefault)
+        End Get
+    End Property
 
     Private Async Sub pengisianEdom_Load(
         sender As Object,
         e As EventArgs
     ) Handles MyBase.Load
 
+        If Not String.IsNullOrWhiteSpace(InitialPeriode) Then
+            initializingPeriode = True
+            For i As Integer = 0 To cmbPeriode.Items.Count - 1
+                Dim opt = TryCast(cmbPeriode.Items(i), PeriodeOption)
+                If opt IsNot Nothing AndAlso String.Equals(opt.Kode, InitialPeriode, StringComparison.OrdinalIgnoreCase) Then
+                    cmbPeriode.SelectedIndex = i
+                    Exit For
+                End If
+            Next
+            initializingPeriode = False
+        End If
+
         SetActiveMenuButton(Button1)
+        Await LoadEdomListAsync()
+    End Sub
+
+    Private Async Sub cmbPeriode_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbPeriode.SelectedIndexChanged
+        If initializingPeriode Then Return
         Await LoadEdomListAsync()
     End Sub
 
@@ -31,27 +66,30 @@ Public Class pengisianEdom
         If loadingData Then Return
         loadingData = True
         btnRefresh.Enabled = False
+        cmbPeriode.Enabled = False
 
         ShowState("Memuat daftar dosen dan mata kuliah...", showRetry:=False)
 
         Try
             Dim uname As String = If(String.IsNullOrWhiteSpace(Username), "Mahasiswa", Username.Trim())
-            Dim items As List(Of EdomMahasiswaItem) = Await Task.Run(Function() DatabaseHelper.GetEdomMahasiswa(uname))
-            RenderCards(items)
+            Dim periodeAktif As String = SelectedPeriode
+            Dim items As List(Of EdomMahasiswaItem) = Await Task.Run(Function() DatabaseHelper.GetEdomMahasiswa(uname, periodeAktif))
+            RenderCards(items, periodeAktif)
         Catch ex As Exception
             ShowState(DatabaseHelper.DescribeError(ex), showRetry:=True)
         Finally
             loadingData = False
             btnRefresh.Enabled = True
+            cmbPeriode.Enabled = True
         End Try
     End Function
 
-    Private Sub RenderCards(items As List(Of EdomMahasiswaItem))
+    Private Sub RenderCards(items As List(Of EdomMahasiswaItem), periodeAktif As String)
         pnlCardContainer.SuspendLayout()
         pnlCardContainer.Controls.Clear()
 
         If items Is Nothing OrElse items.Count = 0 Then
-            ShowState("Belum ada data dosen atau mata kuliah yang tersedia untuk dievaluasi.", showRetry:=False)
+            ShowState($"Belum ada data dosen atau mata kuliah yang tersedia pada {DatabaseHelper.LabelPeriode(periodeAktif)}.", showRetry:=False)
             pnlCardContainer.ResumeLayout(True)
             Return
         End If
@@ -245,6 +283,7 @@ Public Class pengisianEdom
             DashboardForm.Location = Location
             DashboardForm.Size = Size
             DashboardForm.WindowState = WindowState
+            DashboardForm.SetSelectedPeriode(SelectedPeriode)
             DashboardForm.SetActiveMenuButton(DashboardForm.btnDashboard)
             DashboardForm.Show()
             refreshTask = DashboardForm.RefreshDashboardAsync()
@@ -257,6 +296,7 @@ Public Class pengisianEdom
                 .Size = Size,
                 .WindowState = WindowState
             }
+            dash.SetSelectedPeriode(SelectedPeriode)
             dash.Show()
         End If
 
@@ -301,6 +341,7 @@ Public Class pengisianEdom
         End If
 
         If LoginForm IsNot Nothing Then
+            LoginForm.PrepareForLogout()
             LoginForm.Show()
         End If
 

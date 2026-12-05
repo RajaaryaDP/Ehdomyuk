@@ -164,6 +164,7 @@ Public Module DatabaseHelper
                 "  nama VARCHAR(120) NOT NULL," &
                 "  prodi VARCHAR(10) NULL DEFAULT NULL," &
                 "  kelas VARCHAR(30) NULL DEFAULT NULL," &
+                "  periode VARCHAR(30) NOT NULL DEFAULT '2026/2027 Ganjil'," &
                 "  ruang VARCHAR(20) NULL," &
                 "  dosen_id INT NOT NULL," &
                 "  CONSTRAINT fk_mata_kuliah_dosen FOREIGN KEY (dosen_id) REFERENCES dosen (id) ON DELETE RESTRICT" &
@@ -206,6 +207,27 @@ Public Module DatabaseHelper
                     cmd.ExecuteNonQuery()
                 End Using
             End If
+
+            Dim hasMkPeriodeColumn As Boolean
+            Using cmd As New MySqlCommand("SHOW COLUMNS FROM mata_kuliah LIKE 'periode'", connection)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    hasMkPeriodeColumn = reader.HasRows
+                End Using
+            End Using
+
+            If Not hasMkPeriodeColumn Then
+                Using cmd As New MySqlCommand(
+                    "ALTER TABLE mata_kuliah ADD COLUMN periode VARCHAR(30) NOT NULL DEFAULT '2026/2027 Ganjil' AFTER kelas",
+                    connection)
+                    cmd.ExecuteNonQuery()
+                End Using
+            End If
+
+            Using cmd As New MySqlCommand(
+                "UPDATE mata_kuliah SET periode = '2026/2027 Ganjil' WHERE periode IS NULL OR TRIM(periode) = ''",
+                connection)
+                cmd.ExecuteNonQuery()
+            End Using
 
             Using cmd As New MySqlCommand(
                 "CREATE TABLE IF NOT EXISTS edom_pengisian (" &
@@ -268,16 +290,7 @@ Public Module DatabaseHelper
                 cmd.ExecuteNonQuery()
             End Using
 
-            ' Hubungkan 1 akun login 'dosen' ke Asep Taufik Muharram
-            Dim asepId As Integer = 0
-            Using cmd As New MySqlCommand("SELECT id FROM dosen WHERE nama LIKE '%Asep Taufik%' LIMIT 1", connection)
-                Dim res As Object = cmd.ExecuteScalar()
-                If res IsNot Nothing AndAlso res IsNot DBNull.Value Then
-                    asepId = Convert.ToInt32(res)
-                End If
-            End Using
-
-            EnsureDosenAccount(connection, "dosen", "dosen123", RoleDosen, asepId, "Asep Taufik Muharram")
+            Dim asepId As Integer = EnsureDaftarAkunDosen(connection)
 
             If asepId > 0 Then
                 EnsureSampleEdomFeedback(connection)
@@ -308,6 +321,24 @@ Public Module DatabaseHelper
     }
 
     Public ReadOnly DaftarProdi As String() = {"TI", "TMD", "TMJ", "RKS"}
+
+    Public Const PeriodeGanjilDefault As String = "2026/2027 Ganjil"
+    Public Const PeriodeGenapDefault As String = "2026/2027 Genap"
+
+    Public ReadOnly DaftarPeriodeSemester As (Kode As String, Label As String)() = {
+        (PeriodeGanjilDefault, "2026/2027 - Semester Ganjil"),
+        (PeriodeGenapDefault, "2026/2027 - Semester Genap")
+    }
+
+    Public Function LabelPeriode(periode As String) As String
+        Dim p As String = If(periode, "").Trim()
+        For Each item In DaftarPeriodeSemester
+            If String.Equals(item.Kode, p, StringComparison.OrdinalIgnoreCase) Then
+                Return item.Label
+            End If
+        Next
+        Return If(p.Length > 0, p, "2026/2027 - Semester Ganjil")
+    End Function
 
     ' Butir sesuai INSTRUMEN EDOM 2023 (skala 1-5).
     Private ReadOnly InstrumenEdom2023 As (Nomor As Integer, Kompetensi As String, Pertanyaan As String)() = {
@@ -463,6 +494,83 @@ Public Module DatabaseHelper
         End If
     End Sub
 
+    ' 10 akun login dosen berbasis NIP (password default: dosen123)
+    Private ReadOnly DaftarAkunDosenNip As (Nip As String, NamaLengkap As String, NamaDasar As String)() = {
+        ("199201302019032018", "Rizki Elisa Nalawati, S.T., M.T.", "Rizki Elisa Nalawati"),
+        ("198502272015042001", "Risna Sari, S.Kom., M.T.I.", "Risna Sari"),
+        ("198606072019031011", "Anggi Mardiyono, S.Kom., M.Kom.", "Anggi Mardiyono"),
+        ("198410282019031005", "Asep Taufik Muharram, S.Kom., M.Kom.", "Asep Taufik Muharram"),
+        ("198909092025061002", "Fajar Septian, M.Kom.", "Fajar Septian"),
+        ("199708172025061006", "Chairul Fikri, M.Kom", "Chairul Fikri"),
+        ("198112012015041001", "Defiana Arnaldy, S.Tp., M.Si.", "Defiana Arnaldy"),
+        ("197605302008121002", "Iwan Sonjaya, S.T., M.T.", "Iwan Sonjaya"),
+        ("197908032003122003", "Dr. Anita Hidayati, S.Kom., M.Kom.", "Anita Hidayati"),
+        ("198411292020121002", "Bambang Warsuta, S.Kom., M.T.I.", "Bambang Warsuta")
+    }
+
+    Private Function EnsureDaftarAkunDosen(connection As MySqlConnection) As Integer
+        Dim asepId As Integer = 0
+
+        For Each d In DaftarAkunDosenNip
+            Dim dosenId As Integer = 0
+
+            ' 1. Cari baris dosen berdasarkan NIP terlebih dahulu agar tidak membuat duplikat
+            Using cmd As New MySqlCommand("SELECT id FROM dosen WHERE TRIM(nidn) = @nip LIMIT 1", connection)
+                cmd.Parameters.AddWithValue("@nip", d.Nip)
+                Dim res As Object = cmd.ExecuteScalar()
+                If res IsNot Nothing AndAlso res IsNot DBNull.Value Then
+                    dosenId = Convert.ToInt32(res)
+                End If
+            End Using
+
+            ' 2. Jika belum ketemu via NIP, cari berdasarkan nama dasar / nama bergelar
+            If dosenId = 0 Then
+                Using cmd As New MySqlCommand(
+                    "SELECT id FROM dosen WHERE LOWER(TRIM(nama)) IN (LOWER(@lengkap), LOWER(@dasar)) ORDER BY id ASC LIMIT 1",
+                    connection)
+                    cmd.Parameters.AddWithValue("@lengkap", d.NamaLengkap)
+                    cmd.Parameters.AddWithValue("@dasar", d.NamaDasar)
+                    Dim res As Object = cmd.ExecuteScalar()
+                    If res IsNot Nothing AndAlso res IsNot DBNull.Value Then
+                        dosenId = Convert.ToInt32(res)
+                    End If
+                End Using
+            End If
+
+            ' 3. Perbarui gelar & NIP pada baris dosen yang sudah ada, atau sisipkan jika benar-benar belum ada
+            If dosenId > 0 Then
+                Try
+                    Using upd As New MySqlCommand("UPDATE dosen SET nama = @nama, nidn = @nip WHERE id = @id", connection)
+                        upd.Parameters.AddWithValue("@nama", d.NamaLengkap)
+                        upd.Parameters.AddWithValue("@nip", d.Nip)
+                        upd.Parameters.AddWithValue("@id", dosenId)
+                        upd.ExecuteNonQuery()
+                    End Using
+                Catch
+                End Try
+            Else
+                Using ins As New MySqlCommand("INSERT INTO dosen (nidn, nama) VALUES (@nip, @nama)", connection)
+                    ins.Parameters.AddWithValue("@nip", d.Nip)
+                    ins.Parameters.AddWithValue("@nama", d.NamaLengkap)
+                    ins.ExecuteNonQuery()
+                    dosenId = Convert.ToInt32(ins.LastInsertedId)
+                End Using
+            End If
+
+            If d.Nip = "198410282019031005" Then
+                asepId = dosenId
+            End If
+
+            EnsureDosenAccount(connection, d.Nip, "dosen123", RoleDosen, dosenId, d.NamaLengkap)
+        Next
+
+        If asepId > 0 Then
+            EnsureDosenAccount(connection, "dosen", "dosen123", RoleDosen, asepId, "Asep Taufik Muharram, S.Kom., M.Kom.")
+        End If
+
+        Return asepId
+    End Function
+
     Private Sub EnsureDosenAccount(connection As MySqlConnection, username As String, password As String, role As String, dosenId As Integer, Optional nama As String = Nothing)
         Dim exists As Integer
         Using checkCmd As New MySqlCommand("SELECT COUNT(*) FROM users WHERE username = @u", connection)
@@ -482,10 +590,12 @@ Public Module DatabaseHelper
             End Using
         Else
             Using updateCmd As New MySqlCommand(
-                "UPDATE users SET role = @r, dosen_id = @d, nama = COALESCE(@n, nama) WHERE username = @u", connection)
+                "UPDATE users SET role = @r, dosen_id = @d, nama = COALESCE(@n, nama), " &
+                "password = COALESCE(NULLIF(password, ''), @p) WHERE username = @u", connection)
                 updateCmd.Parameters.AddWithValue("@r", role)
                 updateCmd.Parameters.AddWithValue("@d", If(dosenId > 0, dosenId, DBNull.Value))
                 updateCmd.Parameters.AddWithValue("@n", NullIfEmpty(nama))
+                updateCmd.Parameters.AddWithValue("@p", password)
                 updateCmd.Parameters.AddWithValue("@u", username)
                 updateCmd.ExecuteNonQuery()
             End Using
@@ -1182,7 +1292,9 @@ Public Module DatabaseHelper
 
     ' ---------- Admin: progres ----------
 
-    Public Function GetRingkasanProgres() As RingkasanProgres
+    Public Function GetRingkasanProgres(Optional periode As String = PeriodeGanjilDefault) As RingkasanProgres
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
+
         Const totalQuery As String =
             "SELECT COUNT(*) FROM users WHERE role = 'mahasiswa'"
 
@@ -1191,15 +1303,18 @@ Public Module DatabaseHelper
             "WHERE u.role = 'mahasiswa' " &
             "  AND (SELECT COUNT(*) FROM mata_kuliah mk " &
             "       WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "         AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
             "         AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'))) > 0 " &
             "  AND (SELECT COUNT(DISTINCT p.mata_kuliah_id) " &
             "       FROM edom_pengisian p " &
             "       JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
             "       WHERE LOWER(TRIM(p.username)) = LOWER(TRIM(u.username)) " &
             "         AND NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "         AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
             "         AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'))) " &
             "      >= (SELECT COUNT(*) FROM mata_kuliah mk " &
             "          WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "            AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
             "            AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C')))"
 
         Const mhsPerKelasQuery As String =
@@ -1216,6 +1331,7 @@ Public Module DatabaseHelper
             "FROM mata_kuliah mk " &
             "JOIN dosen d ON d.id = mk.dosen_id " &
             "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id " &
+            "WHERE COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
             "GROUP BY mk.id, mk.nama, mk.prodi, mk.kelas, d.nama " &
             "ORDER BY mk.nama, mk.kelas, d.nama"
 
@@ -1237,6 +1353,7 @@ Public Module DatabaseHelper
 
             Try
                 Using command As New MySqlCommand(selesaiQuery, connection)
+                    command.Parameters.AddWithValue("@periode", cleanPeriode)
                     ringkasan.MahasiswaSelesai = Convert.ToInt32(command.ExecuteScalar())
                 End Using
             Catch
@@ -1256,6 +1373,7 @@ Public Module DatabaseHelper
             End Try
 
             Using command As New MySqlCommand(perMataKuliahQuery, connection)
+                command.Parameters.AddWithValue("@periode", cleanPeriode)
                 Using reader As MySqlDataReader = command.ExecuteReader()
                     While reader.Read()
                         Dim kls As String = reader.GetString("kelas")
@@ -1465,13 +1583,17 @@ Public Module DatabaseHelper
         Return ""
     End Function
 
-    Public Function GetMataKuliah(Optional kelasFilter As String = Nothing) As List(Of MataKuliahItem)
+    Public Function GetMataKuliah(Optional kelasFilter As String = Nothing, Optional periodeFilter As String = Nothing) As List(Of MataKuliahItem)
         Dim filterKelas As String = If(kelasFilter, "").Trim()
+        Dim filterPeriode As String = If(periodeFilter, "").Trim()
         Const query As String =
-            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, mk.ruang, mk.dosen_id, d.nama AS dosen " &
+            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
+            "COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') AS periode, " &
+            "mk.ruang, mk.dosen_id, d.nama AS dosen " &
             "FROM mata_kuliah mk " &
             "JOIN dosen d ON d.id = mk.dosen_id " &
             "WHERE (@kelas = '' OR LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas)) " &
+            "  AND (@periode = '' OR COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode) " &
             "ORDER BY mk.nama, mk.kelas, d.nama"
 
         Dim items As New List(Of MataKuliahItem)
@@ -1482,12 +1604,14 @@ Public Module DatabaseHelper
 
             Using command As New MySqlCommand(query, connection)
                 command.Parameters.AddWithValue("@kelas", filterKelas)
+                command.Parameters.AddWithValue("@periode", filterPeriode)
                 Using reader As MySqlDataReader = command.ExecuteReader()
                     While reader.Read()
                         items.Add(New MataKuliahItem With {
                             .Id = reader.GetInt32("id"),
                             .Nama = reader.GetString("nama"),
                             .Kelas = reader.GetString("kelas"),
+                            .Periode = reader.GetString("periode"),
                             .Ruang = If(reader.IsDBNull(reader.GetOrdinal("ruang")), "", reader.GetString("ruang")),
                             .DosenId = reader.GetInt32("dosen_id"),
                             .DosenNama = reader.GetString("dosen")
@@ -1500,28 +1624,32 @@ Public Module DatabaseHelper
         Return items
     End Function
 
-    Public Sub AddMataKuliah(nama As String, kelas As String, ruang As String, dosenId As Integer)
+    Public Sub AddMataKuliah(nama As String, kelas As String, ruang As String, dosenId As Integer, Optional periode As String = PeriodeGanjilDefault)
         Dim cleanKelas As String = If(kelas, "").Trim()
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
         Dim prodi As String = InferProdiFromKelas(cleanKelas)
 
         Execute(
-            "INSERT INTO mata_kuliah (nama, prodi, kelas, ruang, dosen_id) VALUES (@nama, @prodi, @kelas, @ruang, @dosen)",
+            "INSERT INTO mata_kuliah (nama, prodi, kelas, periode, ruang, dosen_id) VALUES (@nama, @prodi, @kelas, @periode, @ruang, @dosen)",
             ("@nama", nama.Trim()),
             ("@prodi", NullIfEmpty(prodi)),
             ("@kelas", NullIfEmpty(cleanKelas)),
+            ("@periode", cleanPeriode),
             ("@ruang", NullIfEmpty(ruang)),
             ("@dosen", dosenId))
     End Sub
 
-    Public Sub UpdateMataKuliah(id As Integer, nama As String, kelas As String, ruang As String, dosenId As Integer)
+    Public Sub UpdateMataKuliah(id As Integer, nama As String, kelas As String, ruang As String, dosenId As Integer, Optional periode As String = PeriodeGanjilDefault)
         Dim cleanKelas As String = If(kelas, "").Trim()
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
         Dim prodi As String = InferProdiFromKelas(cleanKelas)
 
         Execute(
-            "UPDATE mata_kuliah SET nama = @nama, prodi = @prodi, kelas = @kelas, ruang = @ruang, dosen_id = @dosen WHERE id = @id",
+            "UPDATE mata_kuliah SET nama = @nama, prodi = @prodi, kelas = @kelas, periode = @periode, ruang = @ruang, dosen_id = @dosen WHERE id = @id",
             ("@nama", nama.Trim()),
             ("@prodi", NullIfEmpty(prodi)),
             ("@kelas", NullIfEmpty(cleanKelas)),
+            ("@periode", cleanPeriode),
             ("@ruang", NullIfEmpty(ruang)),
             ("@dosen", dosenId),
             ("@id", id))
@@ -1618,12 +1746,16 @@ Public Module DatabaseHelper
         Return item
     End Function
 
-    Public Function GetMataKuliahByDosen(dosenId As Integer) As List(Of MataKuliahItem)
+    Public Function GetMataKuliahByDosen(dosenId As Integer, Optional periode As String = PeriodeGanjilDefault) As List(Of MataKuliahItem)
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
         Const query As String =
-            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, mk.ruang, mk.dosen_id, d.nama AS dosen " &
+            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
+            "COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') AS periode, " &
+            "mk.ruang, mk.dosen_id, d.nama AS dosen " &
             "FROM mata_kuliah mk " &
             "JOIN dosen d ON d.id = mk.dosen_id " &
             "WHERE mk.dosen_id = @dosenId " &
+            "  AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
             "ORDER BY COALESCE(NULLIF(TRIM(mk.kelas), ''), '-'), mk.nama"
 
         Dim items As New List(Of MataKuliahItem)
@@ -1634,12 +1766,14 @@ Public Module DatabaseHelper
 
             Using command As New MySqlCommand(query, connection)
                 command.Parameters.AddWithValue("@dosenId", dosenId)
+                command.Parameters.AddWithValue("@periode", cleanPeriode)
                 Using reader As MySqlDataReader = command.ExecuteReader()
                     While reader.Read()
                         items.Add(New MataKuliahItem With {
                             .Id = reader.GetInt32("id"),
                             .Nama = reader.GetString("nama"),
                             .Kelas = reader.GetString("kelas"),
+                            .Periode = reader.GetString("periode"),
                             .Ruang = If(reader.IsDBNull(reader.GetOrdinal("ruang")), "", reader.GetString("ruang")),
                             .DosenId = reader.GetInt32("dosen_id"),
                             .DosenNama = reader.GetString("dosen")
@@ -1659,12 +1793,14 @@ Public Module DatabaseHelper
     Public Function GetStatistikEdomDosen(
         dosenId As Integer,
         Optional kelasFilter As String = Nothing,
-        Optional mataKuliahFilter As String = Nothing
+        Optional mataKuliahFilter As String = Nothing,
+        Optional periode As String = PeriodeGanjilDefault
     ) As DosenEdomStatistik
 
         Dim stats As New DosenEdomStatistik
         Dim filterKelas As String = If(kelasFilter, "").Trim()
         Dim filterMk As String = If(mataKuliahFilter, "").Trim()
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
 
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
@@ -1688,7 +1824,7 @@ Public Module DatabaseHelper
                 End Using
             End Using
 
-            ' Statistik per mata kuliah & kelas yang diampu dosen
+            ' Statistik per mata kuliah & kelas yang diampu dosen pada periode terpilih
             Const mkQuery As String =
                 "SELECT mk.id, mk.nama, mk.ruang, " &
                 "COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
@@ -1697,11 +1833,13 @@ Public Module DatabaseHelper
                 "FROM mata_kuliah mk " &
                 "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id " &
                 "WHERE mk.dosen_id = @dosenId " &
+                "  AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
                 "GROUP BY mk.id, mk.nama, mk.ruang, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') " &
                 "ORDER BY COALESCE(NULLIF(TRIM(mk.kelas), ''), '-'), mk.nama"
 
             Using cmd As New MySqlCommand(mkQuery, connection)
                 cmd.Parameters.AddWithValue("@dosenId", dosenId)
+                cmd.Parameters.AddWithValue("@periode", cleanPeriode)
                 Using reader As MySqlDataReader = cmd.ExecuteReader()
                     While reader.Read()
                         Dim mkId As Integer = reader.GetInt32("id")
@@ -2085,11 +2223,13 @@ Public Module DatabaseHelper
     Public Function GetRataRataPerButir(
         dosenId As Integer,
         Optional kelasFilter As String = Nothing,
-        Optional mataKuliahFilter As String = Nothing
+        Optional mataKuliahFilter As String = Nothing,
+        Optional periode As String = PeriodeGanjilDefault
     ) As List(Of RataRataButirItem)
 
         Dim filterKelas As String = If(kelasFilter, "").Trim()
         Dim filterMk As String = If(mataKuliahFilter, "").Trim()
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
         Const query As String =
             "SELECT q.id, q.nomor, q.kompetensi, q.pertanyaan, " &
             "  COUNT(x.nilai) AS responden, " &
@@ -2101,6 +2241,7 @@ Public Module DatabaseHelper
             "  JOIN edom_pengisian p ON p.id = j.pengisian_id " &
             "  JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
             "  WHERE mk.dosen_id = @dosenId " &
+            "    AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
             "    AND (@kelas = '' OR LOWER(TRIM(COALESCE(mk.kelas, ''))) = LOWER(@kelas))" &
             "    AND (@mk = '' OR LOWER(TRIM(mk.nama)) = LOWER(@mk))" &
             ") x ON x.pertanyaan_id = q.id " &
@@ -2116,6 +2257,7 @@ Public Module DatabaseHelper
 
             Using command As New MySqlCommand(query, connection)
                 command.Parameters.AddWithValue("@dosenId", dosenId)
+                command.Parameters.AddWithValue("@periode", cleanPeriode)
                 command.Parameters.AddWithValue("@kelas", filterKelas)
                 command.Parameters.AddWithValue("@mk", filterMk)
                 Using reader As MySqlDataReader = command.ExecuteReader()
@@ -2138,7 +2280,8 @@ Public Module DatabaseHelper
 
     ' ---------- Mahasiswa: Pengisian EDOM ----------
 
-    Public Function GetEdomMahasiswa(username As String) As List(Of EdomMahasiswaItem)
+    Public Function GetEdomMahasiswa(username As String, Optional periode As String = PeriodeGanjilDefault) As List(Of EdomMahasiswaItem)
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
         Const query As String =
             "SELECT " &
             "  d.id AS dosen_id, " &
@@ -2160,6 +2303,7 @@ Public Module DatabaseHelper
             "LEFT JOIN users u ON LOWER(TRIM(u.username)) = LOWER(TRIM(@username)) " &
             "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id AND LOWER(TRIM(p.username)) = LOWER(TRIM(@username)) " &
             "WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "  AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
             "  AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C')) " &
             "ORDER BY mk.nama ASC, d.nama ASC"
 
@@ -2171,6 +2315,7 @@ Public Module DatabaseHelper
 
             Using command As New MySqlCommand(query, connection)
                 command.Parameters.AddWithValue("@username", username)
+                command.Parameters.AddWithValue("@periode", cleanPeriode)
                 Using reader As MySqlDataReader = command.ExecuteReader()
                     While reader.Read()
                         Dim item As New EdomMahasiswaItem With {
@@ -2715,10 +2860,25 @@ Public Class DosenItem
     End Function
 End Class
 
+Public Class PeriodeOption
+    Public ReadOnly Property Kode As String
+    Public ReadOnly Property Label As String
+
+    Public Sub New(kode As String, label As String)
+        Me.Kode = If(kode, "").Trim()
+        Me.Label = If(label, "")
+    End Sub
+
+    Public Overrides Function ToString() As String
+        Return Label
+    End Function
+End Class
+
 Public Class MataKuliahItem
     Public Property Id As Integer
     Public Property Nama As String
     Public Property Kelas As String
+    Public Property Periode As String = DatabaseHelper.PeriodeGanjilDefault
     Public Property Ruang As String
     Public Property DosenId As Integer
     Public Property DosenNama As String

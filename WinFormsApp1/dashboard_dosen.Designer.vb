@@ -30,6 +30,9 @@ Partial Class dashboard_dosen
     Friend WithEvents lblHeaderTitle As Label
     Friend WithEvents lblHeaderSubtitle As Label
     Friend WithEvents pnlFilterCard As Panel
+    Friend WithEvents tblDosenFilter As TableLayoutPanel
+    Friend WithEvents lblFilterPeriode As Label
+    Friend WithEvents cmbPeriode As ComboBox
     Friend WithEvents lblFilterLabel As Label
     Friend WithEvents cmbMataKuliah As ComboBox
     Friend WithEvents lblFilterKelas As Label
@@ -190,6 +193,9 @@ Partial Class dashboard_dosen
         btnRetry = New Button()
         lblStateMessage = New Label()
         pnlFilterCard = New Panel()
+        tblDosenFilter = New TableLayoutPanel()
+        lblFilterPeriode = New Label()
+        cmbPeriode = New ComboBox()
         lblFilterLabel = New Label()
         cmbMataKuliah = New ComboBox()
         lblFilterKelas = New Label()
@@ -217,6 +223,7 @@ Partial Class dashboard_dosen
         pnlMkHeader.SuspendLayout()
         pnlState.SuspendLayout()
         pnlFilterCard.SuspendLayout()
+        tblDosenFilter.SuspendLayout()
         pnlTopBar.SuspendLayout()
         SuspendLayout()
         ' 
@@ -303,12 +310,13 @@ Partial Class dashboard_dosen
         btnMenuStatistik.FlatStyle = FlatStyle.Flat
         btnMenuStatistik.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
         btnMenuStatistik.ForeColor = Color.White
-        btnMenuStatistik.Location = New Point(-2, 240)
+        btnMenuStatistik.Location = New Point(0, 240)
         btnMenuStatistik.Margin = New Padding(3, 4, 3, 4)
         btnMenuStatistik.Name = "btnMenuStatistik"
-        btnMenuStatistik.Size = New Size(274, 56)
+        btnMenuStatistik.Padding = New Padding(28, 0, 12, 0)
+        btnMenuStatistik.Size = New Size(274, 54)
         btnMenuStatistik.TabIndex = 5
-        btnMenuStatistik.Text = "    Statistik Hasil EDOM"
+        btnMenuStatistik.Text = "Statistik Hasil EDOM"
         btnMenuStatistik.TextAlign = ContentAlignment.MiddleLeft
         btnMenuStatistik.UseVisualStyleBackColor = False
         ' 
@@ -322,12 +330,13 @@ Partial Class dashboard_dosen
         btnMenuMataKuliah.FlatStyle = FlatStyle.Flat
         btnMenuMataKuliah.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
         btnMenuMataKuliah.ForeColor = Color.White
-        btnMenuMataKuliah.Location = New Point(-2, 305)
+        btnMenuMataKuliah.Location = New Point(0, 302)
         btnMenuMataKuliah.Margin = New Padding(3, 4, 3, 4)
         btnMenuMataKuliah.Name = "btnMenuMataKuliah"
-        btnMenuMataKuliah.Size = New Size(274, 56)
+        btnMenuMataKuliah.Padding = New Padding(28, 0, 12, 0)
+        btnMenuMataKuliah.Size = New Size(274, 54)
         btnMenuMataKuliah.TabIndex = 6
-        btnMenuMataKuliah.Text = "    Mata Kuliah Diajar"
+        btnMenuMataKuliah.Text = "Mata Kuliah Diajar"
         btnMenuMataKuliah.TextAlign = ContentAlignment.MiddleLeft
         btnMenuMataKuliah.UseVisualStyleBackColor = False
         ' 
@@ -1142,65 +1151,119 @@ Partial Class dashboard_dosen
         ' pnlFilterCard
         ' 
         pnlFilterCard.BackColor = Color.White
-        pnlFilterCard.Controls.Add(lblFilterLabel)
-        pnlFilterCard.Controls.Add(cmbMataKuliah)
-        pnlFilterCard.Controls.Add(lblFilterKelas)
-        pnlFilterCard.Controls.Add(cmbKelas)
-        pnlFilterCard.Controls.Add(btnRefresh)
-        pnlFilterCard.Controls.Add(lblLastUpdated)
+        pnlFilterCard.Controls.Add(tblDosenFilter)
         pnlFilterCard.Dock = DockStyle.Top
         pnlFilterCard.Location = New Point(32, 88)
         pnlFilterCard.Name = "pnlFilterCard"
-        pnlFilterCard.Padding = New Padding(20, 16, 20, 16)
-        pnlFilterCard.Size = New Size(1129, 76)
+        pnlFilterCard.Padding = New Padding(18, 12, 18, 12)
+        pnlFilterCard.Size = New Size(1129, 86)
         pnlFilterCard.TabIndex = 1
+        '
+        ' tblDosenFilter
+        '
+        tblDosenFilter.ColumnCount = 4
+        tblDosenFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 28F))
+        tblDosenFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 38F))
+        tblDosenFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 20F))
+        tblDosenFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 14F))
+        tblDosenFilter.Controls.Add(lblFilterPeriode, 0, 0)
+        tblDosenFilter.Controls.Add(lblFilterLabel, 1, 0)
+        tblDosenFilter.Controls.Add(lblFilterKelas, 2, 0)
+        tblDosenFilter.Controls.Add(cmbPeriode, 0, 1)
+        tblDosenFilter.Controls.Add(cmbMataKuliah, 1, 1)
+        tblDosenFilter.Controls.Add(cmbKelas, 2, 1)
+        tblDosenFilter.Controls.Add(btnRefresh, 3, 1)
+        tblDosenFilter.Dock = DockStyle.Fill
+        tblDosenFilter.Location = New Point(18, 12)
+        tblDosenFilter.Margin = New Padding(0)
+        tblDosenFilter.Name = "tblDosenFilter"
+        tblDosenFilter.RowCount = 2
+        tblDosenFilter.RowStyles.Add(New RowStyle(SizeType.Percent, 38F))
+        tblDosenFilter.RowStyles.Add(New RowStyle(SizeType.Percent, 62F))
+        tblDosenFilter.Size = New Size(1093, 62)
+        tblDosenFilter.TabIndex = 0
+        '
+        ' lblFilterPeriode
+        '
+        lblFilterPeriode.Dock = DockStyle.Fill
+        lblFilterPeriode.Font = New Font("Segoe UI Semibold", 8.5F, FontStyle.Bold)
+        lblFilterPeriode.ForeColor = Color.FromArgb(CByte(73), CByte(80), CByte(87))
+        lblFilterPeriode.Location = New Point(2, 0)
+        lblFilterPeriode.Margin = New Padding(2, 0, 14, 2)
+        lblFilterPeriode.Name = "lblFilterPeriode"
+        lblFilterPeriode.Size = New Size(290, 21)
+        lblFilterPeriode.TabIndex = 0
+        lblFilterPeriode.Text = "Tahun Ajaran / Semester"
+        lblFilterPeriode.TextAlign = ContentAlignment.BottomLeft
+        '
+        ' cmbPeriode
+        '
+        cmbPeriode.Anchor = AnchorStyles.Left Or AnchorStyles.Right
+        cmbPeriode.Cursor = Cursors.Hand
+        cmbPeriode.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbPeriode.Font = New Font("Segoe UI", 10F)
+        cmbPeriode.FormattingEnabled = True
+        cmbPeriode.Location = New Point(0, 27)
+        cmbPeriode.Margin = New Padding(0, 2, 14, 0)
+        cmbPeriode.Name = "cmbPeriode"
+        cmbPeriode.Size = New Size(292, 31)
+        cmbPeriode.TabIndex = 1
         ' 
         ' lblFilterLabel
         ' 
-        lblFilterLabel.AutoSize = True
-        lblFilterLabel.Font = New Font("Segoe UI Semibold", 10F, FontStyle.Bold)
-        lblFilterLabel.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        lblFilterLabel.Location = New Point(20, 26)
+        lblFilterLabel.Dock = DockStyle.Fill
+        lblFilterLabel.Font = New Font("Segoe UI Semibold", 8.5F, FontStyle.Bold)
+        lblFilterLabel.ForeColor = Color.FromArgb(CByte(73), CByte(80), CByte(87))
+        lblFilterLabel.Location = New Point(308, 0)
+        lblFilterLabel.Margin = New Padding(2, 0, 14, 2)
         lblFilterLabel.Name = "lblFilterLabel"
-        lblFilterLabel.Size = New Size(103, 23)
-        lblFilterLabel.TabIndex = 0
-        lblFilterLabel.Text = "Mata Kuliah:"
+        lblFilterLabel.Size = New Size(399, 21)
+        lblFilterLabel.TabIndex = 2
+        lblFilterLabel.Text = "Mata Kuliah"
+        lblFilterLabel.TextAlign = ContentAlignment.BottomLeft
         '
         ' cmbMataKuliah
         '
+        cmbMataKuliah.Anchor = AnchorStyles.Left Or AnchorStyles.Right
         cmbMataKuliah.Cursor = Cursors.Hand
         cmbMataKuliah.DropDownStyle = ComboBoxStyle.DropDownList
         cmbMataKuliah.Font = New Font("Segoe UI", 10F)
         cmbMataKuliah.FormattingEnabled = True
-        cmbMataKuliah.Location = New Point(128, 23)
+        cmbMataKuliah.Location = New Point(306, 27)
+        cmbMataKuliah.Margin = New Padding(0, 2, 14, 0)
         cmbMataKuliah.Name = "cmbMataKuliah"
-        cmbMataKuliah.Size = New Size(330, 31)
-        cmbMataKuliah.TabIndex = 1
+        cmbMataKuliah.Size = New Size(401, 31)
+        cmbMataKuliah.TabIndex = 3
         '
         ' lblFilterKelas
         '
-        lblFilterKelas.AutoSize = True
-        lblFilterKelas.Font = New Font("Segoe UI Semibold", 10F, FontStyle.Bold)
-        lblFilterKelas.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        lblFilterKelas.Location = New Point(474, 26)
+        lblFilterKelas.Dock = DockStyle.Fill
+        lblFilterKelas.Font = New Font("Segoe UI Semibold", 8.5F, FontStyle.Bold)
+        lblFilterKelas.ForeColor = Color.FromArgb(CByte(73), CByte(80), CByte(87))
+        lblFilterKelas.Location = New Point(723, 0)
+        lblFilterKelas.Margin = New Padding(2, 0, 14, 2)
         lblFilterKelas.Name = "lblFilterKelas"
-        lblFilterKelas.Size = New Size(52, 23)
+        lblFilterKelas.Size = New Size(202, 21)
         lblFilterKelas.TabIndex = 4
-        lblFilterKelas.Text = "Kelas:"
+        lblFilterKelas.Text = "Kelas"
+        lblFilterKelas.TextAlign = ContentAlignment.BottomLeft
         '
         ' cmbKelas
         '
+        cmbKelas.Anchor = AnchorStyles.Left Or AnchorStyles.Right
         cmbKelas.Cursor = Cursors.Hand
         cmbKelas.DropDownStyle = ComboBoxStyle.DropDownList
         cmbKelas.Font = New Font("Segoe UI", 10F)
         cmbKelas.FormattingEnabled = True
-        cmbKelas.Location = New Point(534, 23)
+        cmbKelas.Location = New Point(721, 27)
+        cmbKelas.Margin = New Padding(0, 2, 14, 0)
         cmbKelas.Name = "cmbKelas"
-        cmbKelas.Size = New Size(150, 31)
+        cmbKelas.Size = New Size(204, 31)
         cmbKelas.TabIndex = 5
         ' 
         ' btnRefresh
         ' 
+        btnRefresh.Anchor = AnchorStyles.Left Or AnchorStyles.Right
         btnRefresh.BackColor = Color.FromArgb(CByte(46), CByte(82), CByte(72))
         btnRefresh.Cursor = Cursors.Hand
         btnRefresh.FlatAppearance.BorderSize = 0
@@ -1209,27 +1272,29 @@ Partial Class dashboard_dosen
         btnRefresh.FlatStyle = FlatStyle.Flat
         btnRefresh.Font = New Font("Segoe UI Semibold", 9.5F, FontStyle.Bold)
         btnRefresh.ForeColor = Color.White
-        btnRefresh.Location = New Point(700, 20)
+        btnRefresh.Location = New Point(939, 25)
+        btnRefresh.Margin = New Padding(0, 1, 0, 1)
         btnRefresh.Name = "btnRefresh"
-        btnRefresh.Size = New Size(120, 36)
-        btnRefresh.TabIndex = 2
+        btnRefresh.Size = New Size(154, 33)
+        btnRefresh.TabIndex = 6
         btnRefresh.Text = "Segarkan"
         btnRefresh.UseVisualStyleBackColor = False
         ' 
         ' lblLastUpdated
         ' 
         lblLastUpdated.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-        lblLastUpdated.Font = New Font("Segoe UI", 9F)
+        lblLastUpdated.Font = New Font("Segoe UI", 8.5F)
         lblLastUpdated.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
-        lblLastUpdated.Location = New Point(830, 27)
+        lblLastUpdated.Location = New Point(869, 8)
         lblLastUpdated.Name = "lblLastUpdated"
-        lblLastUpdated.Size = New Size(279, 23)
-        lblLastUpdated.TabIndex = 3
+        lblLastUpdated.Size = New Size(260, 24)
+        lblLastUpdated.TabIndex = 2
         lblLastUpdated.Text = "Diperbarui: -"
         lblLastUpdated.TextAlign = ContentAlignment.MiddleRight
         ' 
         ' pnlTopBar
         ' 
+        pnlTopBar.Controls.Add(lblLastUpdated)
         pnlTopBar.Controls.Add(lblHeaderTitle)
         pnlTopBar.Controls.Add(lblHeaderSubtitle)
         pnlTopBar.Dock = DockStyle.Top
@@ -1300,7 +1365,7 @@ Partial Class dashboard_dosen
         pnlMkHeader.PerformLayout()
         pnlState.ResumeLayout(False)
         pnlFilterCard.ResumeLayout(False)
-        pnlFilterCard.PerformLayout()
+        tblDosenFilter.ResumeLayout(False)
         pnlTopBar.ResumeLayout(False)
         pnlTopBar.PerformLayout()
         ResumeLayout(False)

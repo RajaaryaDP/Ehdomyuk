@@ -27,6 +27,8 @@ Partial Class AdminDashboard
         pnlProgres = New Panel()
         pnlProgresFilter = New Panel()
         tblProgresFilter = New TableLayoutPanel()
+        lblFilterPeriode = New Label()
+        cmbFilterPeriode = New ComboBox()
         lblFilterProdi = New Label()
         cmbFilterProdi = New ComboBox()
         lblFilterDosen = New Label()
@@ -65,6 +67,7 @@ Partial Class AdminDashboard
         lblDosenNama = New Label()
         lblDosenTitle = New Label()
         pnlMk = New Panel()
+        pnlMkHeaderBar = New Panel()
         dgvMk = New DataGridView()
         colMNama = New DataGridViewTextBoxColumn()
         colMDosen = New DataGridViewTextBoxColumn()
@@ -82,6 +85,7 @@ Partial Class AdminDashboard
         lblMkRuang = New Label()
         txtMkNama = New TextBox()
         lblMkNama = New Label()
+        cmbKelolaPeriode = New ComboBox()
         lblMkTitle = New Label()
         lblKelolaError = New Label()
         lblKelolaTitle = New Label()
@@ -125,6 +129,7 @@ Partial Class AdminDashboard
         CType(dgvDosen, ComponentModel.ISupportInitialize).BeginInit()
         pnlDosenForm.SuspendLayout()
         pnlMk.SuspendLayout()
+        pnlMkHeaderBar.SuspendLayout()
         CType(dgvMk, ComponentModel.ISupportInitialize).BeginInit()
         pnlMkForm.SuspendLayout()
         SuspendLayout()
@@ -132,7 +137,7 @@ Partial Class AdminDashboard
         ' sidebar
         ' 
         sidebar.BackColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        sidebar.BorderStyle = BorderStyle.Fixed3D
+        sidebar.BorderStyle = BorderStyle.None
         sidebar.Controls.Add(lblRole)
         sidebar.Controls.Add(btnPertanyaan)
         sidebar.Controls.Add(btnKelola)
@@ -168,12 +173,13 @@ Partial Class AdminDashboard
         btnKelola.FlatStyle = FlatStyle.Flat
         btnKelola.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
         btnKelola.ForeColor = Color.White
-        btnKelola.Location = New Point(-2, 255)
+        btnKelola.Location = New Point(0, 251)
         btnKelola.Margin = New Padding(3, 4, 3, 4)
         btnKelola.Name = "btnKelola"
-        btnKelola.Size = New Size(274, 56)
+        btnKelola.Padding = New Padding(28, 0, 12, 0)
+        btnKelola.Size = New Size(274, 54)
         btnKelola.TabIndex = 4
-        btnKelola.Text = "    Dosen && Mata Kuliah"
+        btnKelola.Text = "Dosen && Mata Kuliah"
         btnKelola.TextAlign = ContentAlignment.MiddleLeft
         btnKelola.UseVisualStyleBackColor = False
         '
@@ -187,12 +193,13 @@ Partial Class AdminDashboard
         btnPertanyaan.FlatStyle = FlatStyle.Flat
         btnPertanyaan.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
         btnPertanyaan.ForeColor = Color.White
-        btnPertanyaan.Location = New Point(-2, 323)
+        btnPertanyaan.Location = New Point(0, 315)
         btnPertanyaan.Margin = New Padding(3, 4, 3, 4)
         btnPertanyaan.Name = "btnPertanyaan"
-        btnPertanyaan.Size = New Size(274, 56)
+        btnPertanyaan.Padding = New Padding(28, 0, 12, 0)
+        btnPertanyaan.Size = New Size(274, 54)
         btnPertanyaan.TabIndex = 6
-        btnPertanyaan.Text = "    Butir Pertanyaan"
+        btnPertanyaan.Text = "Butir Pertanyaan"
         btnPertanyaan.TextAlign = ContentAlignment.MiddleLeft
         btnPertanyaan.UseVisualStyleBackColor = False
         '
@@ -225,12 +232,13 @@ Partial Class AdminDashboard
         btnProgres.FlatStyle = FlatStyle.Flat
         btnProgres.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
         btnProgres.ForeColor = Color.White
-        btnProgres.Location = New Point(-2, 187)
+        btnProgres.Location = New Point(0, 187)
         btnProgres.Margin = New Padding(3, 4, 3, 4)
         btnProgres.Name = "btnProgres"
-        btnProgres.Size = New Size(274, 56)
+        btnProgres.Padding = New Padding(28, 0, 12, 0)
+        btnProgres.Size = New Size(274, 54)
         btnProgres.TabIndex = 3
-        btnProgres.Text = "    Progres EDOM"
+        btnProgres.Text = "Progres EDOM"
         btnProgres.TextAlign = ContentAlignment.MiddleLeft
         btnProgres.UseVisualStyleBackColor = False
         ' 
@@ -286,24 +294,52 @@ Partial Class AdminDashboard
         '
         ' tblProgresFilter
         '
-        tblProgresFilter.ColumnCount = 3
-        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 22.0F))
-        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 39.0F))
-        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 39.0F))
-        tblProgresFilter.Controls.Add(lblFilterProdi, 0, 0)
-        tblProgresFilter.Controls.Add(cmbFilterProdi, 0, 1)
-        tblProgresFilter.Controls.Add(lblFilterDosen, 1, 0)
-        tblProgresFilter.Controls.Add(txtSearchDosen, 1, 1)
-        tblProgresFilter.Controls.Add(lblFilterMatkul, 2, 0)
-        tblProgresFilter.Controls.Add(txtSearchMatkul, 2, 1)
+        tblProgresFilter.ColumnCount = 4
+        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 25.0F))
+        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 17.0F))
+        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 29.0F))
+        tblProgresFilter.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 29.0F))
+        tblProgresFilter.Controls.Add(lblFilterPeriode, 0, 0)
+        tblProgresFilter.Controls.Add(cmbFilterPeriode, 0, 1)
+        tblProgresFilter.Controls.Add(lblFilterProdi, 1, 0)
+        tblProgresFilter.Controls.Add(cmbFilterProdi, 1, 1)
+        tblProgresFilter.Controls.Add(lblFilterDosen, 2, 0)
+        tblProgresFilter.Controls.Add(txtSearchDosen, 2, 1)
+        tblProgresFilter.Controls.Add(lblFilterMatkul, 3, 0)
+        tblProgresFilter.Controls.Add(txtSearchMatkul, 3, 1)
         tblProgresFilter.Dock = DockStyle.Fill
         tblProgresFilter.Location = New Point(16, 12)
         tblProgresFilter.Name = "tblProgresFilter"
         tblProgresFilter.RowCount = 2
-        tblProgresFilter.RowStyles.Add(New RowStyle(SizeType.Absolute, 22.0F))
-        tblProgresFilter.RowStyles.Add(New RowStyle(SizeType.Absolute, 38.0F))
+        tblProgresFilter.RowStyles.Add(New RowStyle(SizeType.Percent, 38.0F))
+        tblProgresFilter.RowStyles.Add(New RowStyle(SizeType.Percent, 62.0F))
         tblProgresFilter.Size = New Size(1081, 60)
         tblProgresFilter.TabIndex = 0
+        '
+        ' lblFilterPeriode
+        '
+        lblFilterPeriode.AutoSize = True
+        lblFilterPeriode.Font = New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold)
+        lblFilterPeriode.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
+        lblFilterPeriode.Location = New Point(0, 0)
+        lblFilterPeriode.Margin = New Padding(0, 0, 12, 0)
+        lblFilterPeriode.Name = "lblFilterPeriode"
+        lblFilterPeriode.Size = New Size(140, 20)
+        lblFilterPeriode.TabIndex = 0
+        lblFilterPeriode.Text = "Tahun Ajaran / Semester"
+        '
+        ' cmbFilterPeriode
+        '
+        cmbFilterPeriode.Cursor = Cursors.Hand
+        cmbFilterPeriode.Dock = DockStyle.Fill
+        cmbFilterPeriode.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbFilterPeriode.Font = New Font("Segoe UI", 10.0F)
+        cmbFilterPeriode.FormattingEnabled = True
+        cmbFilterPeriode.Location = New Point(0, 24)
+        cmbFilterPeriode.Margin = New Padding(0, 2, 14, 0)
+        cmbFilterPeriode.Name = "cmbFilterPeriode"
+        cmbFilterPeriode.Size = New Size(256, 31)
+        cmbFilterPeriode.TabIndex = 1
         '
         ' lblFilterProdi
         '
@@ -743,7 +779,7 @@ Partial Class AdminDashboard
         pnlMk.BackColor = Color.White
         pnlMk.Controls.Add(dgvMk)
         pnlMk.Controls.Add(pnlMkForm)
-        pnlMk.Controls.Add(lblMkTitle)
+        pnlMk.Controls.Add(pnlMkHeaderBar)
         pnlMk.Dock = DockStyle.Fill
         pnlMk.Location = New Point(512, 0)
         pnlMk.Margin = New Padding(12, 0, 0, 0)
@@ -751,6 +787,16 @@ Partial Class AdminDashboard
         pnlMk.Padding = New Padding(20)
         pnlMk.Size = New Size(601, 806)
         pnlMk.TabIndex = 1
+        '
+        ' pnlMkHeaderBar
+        '
+        pnlMkHeaderBar.Controls.Add(cmbKelolaPeriode)
+        pnlMkHeaderBar.Controls.Add(lblMkTitle)
+        pnlMkHeaderBar.Dock = DockStyle.Top
+        pnlMkHeaderBar.Location = New Point(20, 20)
+        pnlMkHeaderBar.Name = "pnlMkHeaderBar"
+        pnlMkHeaderBar.Size = New Size(561, 44)
+        pnlMkHeaderBar.TabIndex = 0
         ' 
         ' dgvMk
         ' 
@@ -953,14 +999,26 @@ Partial Class AdminDashboard
         lblMkNama.TabIndex = 0
         lblMkNama.Text = "Nama mata kuliah"
         ' 
+        ' cmbKelolaPeriode
+        ' 
+        cmbKelolaPeriode.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+        cmbKelolaPeriode.Cursor = Cursors.Hand
+        cmbKelolaPeriode.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbKelolaPeriode.Font = New Font("Segoe UI", 9.5F)
+        cmbKelolaPeriode.FormattingEnabled = True
+        cmbKelolaPeriode.Location = New Point(321, 3)
+        cmbKelolaPeriode.Name = "cmbKelolaPeriode"
+        cmbKelolaPeriode.Size = New Size(240, 29)
+        cmbKelolaPeriode.TabIndex = 1
+        ' 
         ' lblMkTitle
         ' 
-        lblMkTitle.Dock = DockStyle.Top
+        lblMkTitle.Dock = DockStyle.Left
         lblMkTitle.Font = New Font("Segoe UI", 13.0F, FontStyle.Bold)
         lblMkTitle.ForeColor = Color.FromArgb(CByte(33), CByte(37), CByte(41))
-        lblMkTitle.Location = New Point(20, 20)
+        lblMkTitle.Location = New Point(0, 0)
         lblMkTitle.Name = "lblMkTitle"
-        lblMkTitle.Size = New Size(561, 44)
+        lblMkTitle.Size = New Size(240, 44)
         lblMkTitle.TabIndex = 0
         lblMkTitle.Text = "Mata kuliah"
         ' 
@@ -1281,6 +1339,7 @@ Partial Class AdminDashboard
         pnlDosenForm.ResumeLayout(False)
         pnlDosenForm.PerformLayout()
         pnlMk.ResumeLayout(False)
+        pnlMkHeaderBar.ResumeLayout(False)
         CType(dgvMk, ComponentModel.ISupportInitialize).EndInit()
         pnlMkForm.ResumeLayout(False)
         pnlMkForm.PerformLayout()
@@ -1309,6 +1368,8 @@ Partial Class AdminDashboard
     Friend WithEvents lblProgresHint As Label
     Friend WithEvents pnlProgresFilter As Panel
     Friend WithEvents tblProgresFilter As TableLayoutPanel
+    Friend WithEvents lblFilterPeriode As Label
+    Friend WithEvents cmbFilterPeriode As ComboBox
     Friend WithEvents lblFilterProdi As Label
     Friend WithEvents cmbFilterProdi As ComboBox
     Friend WithEvents lblFilterDosen As Label
@@ -1343,6 +1404,8 @@ Partial Class AdminDashboard
     Friend WithEvents colDNama As DataGridViewTextBoxColumn
     Friend WithEvents colDNidn As DataGridViewTextBoxColumn
     Friend WithEvents pnlMk As Panel
+    Friend WithEvents pnlMkHeaderBar As Panel
+    Friend WithEvents cmbKelolaPeriode As ComboBox
     Friend WithEvents lblMkTitle As Label
     Friend WithEvents pnlMkForm As Panel
     Friend WithEvents lblMkNama As Label

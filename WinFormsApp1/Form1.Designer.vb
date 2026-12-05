@@ -20,14 +20,9 @@ Partial Class Form1
     Friend WithEvents pnlLogin As Panel
     Friend WithEvents lblBrand As Label
     Friend WithEvents lblBrandSub As Label
-    Friend WithEvents lblScaleTitle As Label
-    Friend WithEvents lblScale1 As Label
-    Friend WithEvents lblScale2 As Label
-    Friend WithEvents lblScale3 As Label
-    Friend WithEvents lblScale4 As Label
-    Friend WithEvents lblScale5 As Label
-    Friend WithEvents lblScaleLow As Label
-    Friend WithEvents lblScaleHigh As Label
+    Friend WithEvents pnlBrandDivider As Panel
+    Friend WithEvents lblBrandDesc As Label
+    Friend WithEvents lblBrandFooter As Label
     Friend WithEvents lblTitle As Label
     Friend WithEvents lblHint As Label
     Friend WithEvents lblNim As Label
@@ -37,6 +32,7 @@ Partial Class Form1
     Friend WithEvents pnlPasswordBox As Panel
     Friend WithEvents txtPassword As TextBox
     Friend WithEvents chkShowPassword As CheckBox
+    Friend WithEvents chkIngatSaya As CheckBox
     Friend WithEvents lnkForgotPassword As LinkLabel
     Friend WithEvents lblError As Label
     Friend WithEvents btnLogin As Button
@@ -46,14 +42,9 @@ Partial Class Form1
         pnlLeft = New Panel()
         lblBrand = New Label()
         lblBrandSub = New Label()
-        lblScaleTitle = New Label()
-        lblScale1 = New Label()
-        lblScale2 = New Label()
-        lblScale3 = New Label()
-        lblScale4 = New Label()
-        lblScale5 = New Label()
-        lblScaleLow = New Label()
-        lblScaleHigh = New Label()
+        pnlBrandDivider = New Panel()
+        lblBrandDesc = New Label()
+        lblBrandFooter = New Label()
         pnlLogin = New Panel()
         chkIngatSaya = New CheckBox()
         lblTitle = New Label()
@@ -77,137 +68,69 @@ Partial Class Form1
         ' pnlLeft
         ' 
         pnlLeft.BackColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        pnlLeft.Controls.Add(lblBrand)
+        pnlLeft.Controls.Add(lblBrandFooter)
+        pnlLeft.Controls.Add(lblBrandDesc)
+        pnlLeft.Controls.Add(pnlBrandDivider)
         pnlLeft.Controls.Add(lblBrandSub)
-        pnlLeft.Controls.Add(lblScaleTitle)
-        pnlLeft.Controls.Add(lblScale1)
-        pnlLeft.Controls.Add(lblScale2)
-        pnlLeft.Controls.Add(lblScale3)
-        pnlLeft.Controls.Add(lblScale4)
-        pnlLeft.Controls.Add(lblScale5)
-        pnlLeft.Controls.Add(lblScaleLow)
-        pnlLeft.Controls.Add(lblScaleHigh)
+        pnlLeft.Controls.Add(lblBrand)
         pnlLeft.Dock = DockStyle.Left
         pnlLeft.Location = New Point(0, 0)
         pnlLeft.Margin = New Padding(3, 4, 3, 4)
         pnlLeft.Name = "pnlLeft"
-        pnlLeft.Size = New Size(411, 747)
+        pnlLeft.Size = New Size(400, 747)
         pnlLeft.TabIndex = 1
         ' 
         ' lblBrand
         ' 
         lblBrand.AutoSize = True
-        lblBrand.Font = New Font("Georgia", 30.0F, FontStyle.Bold)
+        lblBrand.Font = New Font("Georgia", 32.0F, FontStyle.Bold)
         lblBrand.ForeColor = Color.White
-        lblBrand.Location = New Point(46, 75)
+        lblBrand.Location = New Point(46, 256)
         lblBrand.Name = "lblBrand"
-        lblBrand.Size = New Size(195, 58)
+        lblBrand.Size = New Size(202, 62)
         lblBrand.TabIndex = 0
         lblBrand.Text = "EDOM"
         ' 
         ' lblBrandSub
         ' 
         lblBrandSub.AutoSize = True
-        lblBrandSub.Font = New Font("Segoe UI", 11.0F)
+        lblBrandSub.Font = New Font("Segoe UI Semibold", 11.0F, FontStyle.Bold)
         lblBrandSub.ForeColor = Color.FromArgb(CByte(214), CByte(226), CByte(220))
-        lblBrandSub.Location = New Point(50, 147)
+        lblBrandSub.Location = New Point(50, 326)
         lblBrandSub.Name = "lblBrandSub"
-        lblBrandSub.Size = New Size(278, 25)
+        lblBrandSub.Size = New Size(286, 25)
         lblBrandSub.TabIndex = 1
         lblBrandSub.Text = "Evaluasi Dosen oleh Mahasiswa"
         ' 
-        ' lblScaleTitle
+        ' pnlBrandDivider
         ' 
-        lblScaleTitle.AutoSize = True
-        lblScaleTitle.Font = New Font("Segoe UI", 9.0F)
-        lblScaleTitle.ForeColor = Color.FromArgb(CByte(214), CByte(226), CByte(220))
-        lblScaleTitle.Location = New Point(50, 525)
-        lblScaleTitle.Name = "lblScaleTitle"
-        lblScaleTitle.Size = New Size(198, 20)
-        lblScaleTitle.TabIndex = 3
-        lblScaleTitle.Text = "Skala penilaian yang dipakai"
+        pnlBrandDivider.BackColor = Color.FromArgb(CByte(114), CByte(142), CByte(109))
+        pnlBrandDivider.Location = New Point(50, 368)
+        pnlBrandDivider.Name = "pnlBrandDivider"
+        pnlBrandDivider.Size = New Size(52, 3)
+        pnlBrandDivider.TabIndex = 2
         ' 
-        ' lblScale1
+        ' lblBrandDesc
         ' 
-        lblScale1.BackColor = Color.FromArgb(CByte(46), CByte(82), CByte(72))
-        lblScale1.Font = New Font("Georgia", 12.0F, FontStyle.Bold)
-        lblScale1.ForeColor = Color.White
-        lblScale1.Location = New Point(50, 560)
-        lblScale1.Name = "lblScale1"
-        lblScale1.Size = New Size(50, 59)
-        lblScale1.TabIndex = 4
-        lblScale1.Text = "1"
-        lblScale1.TextAlign = ContentAlignment.MiddleCenter
+        lblBrandDesc.Font = New Font("Segoe UI", 9.5F)
+        lblBrandDesc.ForeColor = Color.FromArgb(CByte(184), CByte(202), CByte(194))
+        lblBrandDesc.Location = New Point(50, 386)
+        lblBrandDesc.Name = "lblBrandDesc"
+        lblBrandDesc.Size = New Size(300, 64)
+        lblBrandDesc.TabIndex = 3
+        lblBrandDesc.Text = "Portal evaluasi perkuliahan semester aktif bagi mahasiswa, dosen pengampu, dan pengelola akademik."
         ' 
-        ' lblScale2
+        ' lblBrandFooter
         ' 
-        lblScale2.BackColor = Color.FromArgb(CByte(46), CByte(82), CByte(72))
-        lblScale2.Font = New Font("Georgia", 12.0F, FontStyle.Bold)
-        lblScale2.ForeColor = Color.White
-        lblScale2.Location = New Point(110, 560)
-        lblScale2.Name = "lblScale2"
-        lblScale2.Size = New Size(50, 59)
-        lblScale2.TabIndex = 5
-        lblScale2.Text = "2"
-        lblScale2.TextAlign = ContentAlignment.MiddleCenter
-        ' 
-        ' lblScale3
-        ' 
-        lblScale3.BackColor = Color.FromArgb(CByte(46), CByte(82), CByte(72))
-        lblScale3.Font = New Font("Georgia", 12.0F, FontStyle.Bold)
-        lblScale3.ForeColor = Color.White
-        lblScale3.Location = New Point(169, 560)
-        lblScale3.Name = "lblScale3"
-        lblScale3.Size = New Size(50, 59)
-        lblScale3.TabIndex = 6
-        lblScale3.Text = "3"
-        lblScale3.TextAlign = ContentAlignment.MiddleCenter
-        ' 
-        ' lblScale4
-        ' 
-        lblScale4.BackColor = Color.FromArgb(CByte(46), CByte(82), CByte(72))
-        lblScale4.Font = New Font("Georgia", 12.0F, FontStyle.Bold)
-        lblScale4.ForeColor = Color.White
-        lblScale4.Location = New Point(229, 560)
-        lblScale4.Name = "lblScale4"
-        lblScale4.Size = New Size(50, 59)
-        lblScale4.TabIndex = 7
-        lblScale4.Text = "4"
-        lblScale4.TextAlign = ContentAlignment.MiddleCenter
-        ' 
-        ' lblScale5
-        ' 
-        lblScale5.BackColor = Color.FromArgb(CByte(46), CByte(82), CByte(72))
-        lblScale5.Font = New Font("Georgia", 12.0F, FontStyle.Bold)
-        lblScale5.ForeColor = Color.White
-        lblScale5.Location = New Point(288, 560)
-        lblScale5.Name = "lblScale5"
-        lblScale5.Size = New Size(50, 59)
-        lblScale5.TabIndex = 8
-        lblScale5.Text = "5"
-        lblScale5.TextAlign = ContentAlignment.MiddleCenter
-        ' 
-        ' lblScaleLow
-        ' 
-        lblScaleLow.AutoSize = True
-        lblScaleLow.Font = New Font("Segoe UI", 8.5F)
-        lblScaleLow.ForeColor = Color.FromArgb(CByte(214), CByte(226), CByte(220))
-        lblScaleLow.Location = New Point(48, 629)
-        lblScaleLow.Name = "lblScaleLow"
-        lblScaleLow.Size = New Size(104, 20)
-        lblScaleLow.TabIndex = 9
-        lblScaleLow.Text = "Sangat kurang"
-        ' 
-        ' lblScaleHigh
-        ' 
-        lblScaleHigh.AutoSize = True
-        lblScaleHigh.Font = New Font("Segoe UI", 8.5F)
-        lblScaleHigh.ForeColor = Color.FromArgb(CByte(214), CByte(226), CByte(220))
-        lblScaleHigh.Location = New Point(270, 629)
-        lblScaleHigh.Name = "lblScaleHigh"
-        lblScaleHigh.Size = New Size(87, 20)
-        lblScaleHigh.TabIndex = 10
-        lblScaleHigh.Text = "Sangat baik"
+        lblBrandFooter.Anchor = AnchorStyles.Bottom Or AnchorStyles.Left
+        lblBrandFooter.AutoSize = True
+        lblBrandFooter.Font = New Font("Segoe UI", 8.5F)
+        lblBrandFooter.ForeColor = Color.FromArgb(CByte(148), CByte(172), CByte(163))
+        lblBrandFooter.Location = New Point(50, 690)
+        lblBrandFooter.Name = "lblBrandFooter"
+        lblBrandFooter.Size = New Size(256, 20)
+        lblBrandFooter.TabIndex = 4
+        lblBrandFooter.Text = "Jurusan Teknik Informatika dan Komputer"
         ' 
         ' pnlLogin
         ' 
@@ -224,29 +147,18 @@ Partial Class Form1
         pnlLogin.Controls.Add(lblError)
         pnlLogin.Controls.Add(btnLogin)
         pnlLogin.Dock = DockStyle.Fill
-        pnlLogin.Location = New Point(411, 0)
+        pnlLogin.Location = New Point(400, 0)
         pnlLogin.Margin = New Padding(3, 4, 3, 4)
         pnlLogin.Name = "pnlLogin"
-        pnlLogin.Size = New Size(618, 747)
+        pnlLogin.Size = New Size(629, 747)
         pnlLogin.TabIndex = 0
-        ' 
-        ' chkIngatSaya
-        ' 
-        chkIngatSaya.AutoSize = True
-        chkIngatSaya.ForeColor = Color.FromArgb(CByte(84), CByte(90), CByte(86))
-        chkIngatSaya.Location = New Point(259, 472)
-        chkIngatSaya.Name = "chkIngatSaya"
-        chkIngatSaya.Size = New Size(100, 24)
-        chkIngatSaya.TabIndex = 7
-        chkIngatSaya.Text = "Ingat Saya"
-        chkIngatSaya.UseVisualStyleBackColor = True
         ' 
         ' lblTitle
         ' 
         lblTitle.AutoSize = True
         lblTitle.Font = New Font("Georgia", 22.0F, FontStyle.Bold)
         lblTitle.ForeColor = Color.FromArgb(CByte(31), CByte(36), CByte(33))
-        lblTitle.Location = New Point(75, 128)
+        lblTitle.Location = New Point(84, 132)
         lblTitle.Name = "lblTitle"
         lblTitle.Size = New Size(128, 43)
         lblTitle.TabIndex = 0
@@ -257,18 +169,18 @@ Partial Class Form1
         lblHint.AutoSize = True
         lblHint.Font = New Font("Segoe UI", 10.0F)
         lblHint.ForeColor = Color.FromArgb(CByte(84), CByte(90), CByte(86))
-        lblHint.Location = New Point(80, 192)
+        lblHint.Location = New Point(86, 186)
         lblHint.Name = "lblHint"
-        lblHint.Size = New Size(508, 23)
+        lblHint.Size = New Size(457, 23)
         lblHint.TabIndex = 1
-        lblHint.Text = "Masukkan NIM/NIP dan password akun Anda untuk melanjutkan."
+        lblHint.Text = "Masukkan NIM / NIP dan password akun Anda."
         ' 
         ' lblNim
         ' 
         lblNim.AutoSize = True
         lblNim.Font = New Font("Segoe UI Semibold", 10.0F, FontStyle.Bold)
         lblNim.ForeColor = Color.FromArgb(CByte(31), CByte(36), CByte(33))
-        lblNim.Location = New Point(80, 261)
+        lblNim.Location = New Point(86, 248)
         lblNim.Name = "lblNim"
         lblNim.Size = New Size(89, 23)
         lblNim.TabIndex = 2
@@ -279,11 +191,11 @@ Partial Class Form1
         pnlNimBox.BackColor = Color.White
         pnlNimBox.Controls.Add(txtNim)
         pnlNimBox.Cursor = Cursors.IBeam
-        pnlNimBox.Location = New Point(80, 293)
+        pnlNimBox.Location = New Point(86, 278)
         pnlNimBox.Margin = New Padding(3, 4, 3, 4)
         pnlNimBox.Name = "pnlNimBox"
         pnlNimBox.Padding = New Padding(14, 12, 14, 0)
-        pnlNimBox.Size = New Size(457, 53)
+        pnlNimBox.Size = New Size(457, 52)
         pnlNimBox.TabIndex = 3
         ' 
         ' txtNim
@@ -305,7 +217,7 @@ Partial Class Form1
         lblPassword.AutoSize = True
         lblPassword.Font = New Font("Segoe UI Semibold", 10.0F, FontStyle.Bold)
         lblPassword.ForeColor = Color.FromArgb(CByte(31), CByte(36), CByte(33))
-        lblPassword.Location = New Point(80, 371)
+        lblPassword.Location = New Point(86, 354)
         lblPassword.Name = "lblPassword"
         lblPassword.Size = New Size(82, 23)
         lblPassword.TabIndex = 4
@@ -316,11 +228,11 @@ Partial Class Form1
         pnlPasswordBox.BackColor = Color.White
         pnlPasswordBox.Controls.Add(txtPassword)
         pnlPasswordBox.Cursor = Cursors.IBeam
-        pnlPasswordBox.Location = New Point(80, 403)
+        pnlPasswordBox.Location = New Point(86, 384)
         pnlPasswordBox.Margin = New Padding(3, 4, 3, 4)
         pnlPasswordBox.Name = "pnlPasswordBox"
         pnlPasswordBox.Padding = New Padding(14, 12, 14, 0)
-        pnlPasswordBox.Size = New Size(457, 53)
+        pnlPasswordBox.Size = New Size(457, 52)
         pnlPasswordBox.TabIndex = 5
         ' 
         ' txtPassword
@@ -343,7 +255,7 @@ Partial Class Form1
         chkShowPassword.Cursor = Cursors.Hand
         chkShowPassword.Font = New Font("Segoe UI", 9.5F)
         chkShowPassword.ForeColor = Color.FromArgb(CByte(84), CByte(90), CByte(86))
-        chkShowPassword.Location = New Point(80, 469)
+        chkShowPassword.Location = New Point(86, 452)
         chkShowPassword.Margin = New Padding(3, 4, 3, 4)
         chkShowPassword.Name = "chkShowPassword"
         chkShowPassword.Size = New Size(173, 25)
@@ -351,16 +263,29 @@ Partial Class Form1
         chkShowPassword.Text = "Tampilkan password"
         chkShowPassword.UseVisualStyleBackColor = True
         ' 
+        ' chkIngatSaya
+        ' 
+        chkIngatSaya.AutoSize = True
+        chkIngatSaya.Cursor = Cursors.Hand
+        chkIngatSaya.Font = New Font("Segoe UI", 9.5F)
+        chkIngatSaya.ForeColor = Color.FromArgb(CByte(84), CByte(90), CByte(86))
+        chkIngatSaya.Location = New Point(268, 452)
+        chkIngatSaya.Name = "chkIngatSaya"
+        chkIngatSaya.Size = New Size(98, 25)
+        chkIngatSaya.TabIndex = 3
+        chkIngatSaya.Text = "Ingat saya"
+        chkIngatSaya.UseVisualStyleBackColor = True
+        ' 
         ' lnkForgotPassword
         ' 
         lnkForgotPassword.ActiveLinkColor = Color.FromArgb(CByte(14), CByte(31), CByte(27))
         lnkForgotPassword.AutoSize = True
         lnkForgotPassword.Font = New Font("Segoe UI", 9.5F)
         lnkForgotPassword.LinkColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        lnkForgotPassword.Location = New Point(427, 472)
+        lnkForgotPassword.Location = New Point(421, 454)
         lnkForgotPassword.Name = "lnkForgotPassword"
         lnkForgotPassword.Size = New Size(122, 21)
-        lnkForgotPassword.TabIndex = 3
+        lnkForgotPassword.TabIndex = 4
         lnkForgotPassword.TabStop = True
         lnkForgotPassword.Text = "Lupa password?"
         ' 
@@ -368,9 +293,9 @@ Partial Class Form1
         ' 
         lblError.Font = New Font("Segoe UI", 9.5F)
         lblError.ForeColor = Color.FromArgb(CByte(180), CByte(35), CByte(24))
-        lblError.Location = New Point(80, 512)
+        lblError.Location = New Point(86, 492)
         lblError.Name = "lblError"
-        lblError.Size = New Size(457, 53)
+        lblError.Size = New Size(457, 48)
         lblError.TabIndex = 6
         lblError.Visible = False
         ' 
@@ -384,11 +309,11 @@ Partial Class Form1
         btnLogin.FlatStyle = FlatStyle.Flat
         btnLogin.Font = New Font("Segoe UI Semibold", 11.0F, FontStyle.Bold)
         btnLogin.ForeColor = Color.White
-        btnLogin.Location = New Point(80, 571)
+        btnLogin.Location = New Point(86, 548)
         btnLogin.Margin = New Padding(3, 4, 3, 4)
         btnLogin.Name = "btnLogin"
-        btnLogin.Size = New Size(457, 61)
-        btnLogin.TabIndex = 4
+        btnLogin.Size = New Size(457, 56)
+        btnLogin.TabIndex = 5
         btnLogin.Text = "Masuk ke EDOM"
         btnLogin.UseVisualStyleBackColor = False
         ' 
@@ -418,5 +343,4 @@ Partial Class Form1
         ResumeLayout(False)
     End Sub
 
-    Friend WithEvents chkIngatSaya As CheckBox
 End Class
