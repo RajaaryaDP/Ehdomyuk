@@ -11,7 +11,7 @@ Public Module DatabaseHelper
         "Port=3306;" &
         "Database=winforms_login;" &
         "Uid=root;" &
-        "Pwd=;"
+        "Pwd=raja123;"
 
     Public Const RoleAdmin As String = "admin"
     Public Const RoleMahasiswa As String = "mahasiswa"
