@@ -234,11 +234,11 @@ Public Module DatabaseHelper
                 "  id INT AUTO_INCREMENT PRIMARY KEY," &
                 "  username VARCHAR(50) NOT NULL," &
                 "  mata_kuliah_id INT NOT NULL," &
-                "  skor_pedagogik DECIMAL(3,2) NULL DEFAULT 4.50," &
-                "  skor_profesional DECIMAL(3,2) NULL DEFAULT 4.50," &
-                "  skor_kepribadian DECIMAL(3,2) NULL DEFAULT 4.50," &
-                "  skor_sosial DECIMAL(3,2) NULL DEFAULT 4.50," &
-                "  nilai_rata_rata DECIMAL(3,2) NULL DEFAULT 4.50," &
+                "  skor_pedagogik DECIMAL(5,4) NULL DEFAULT 4.5000," &
+                "  skor_profesional DECIMAL(5,4) NULL DEFAULT 4.5000," &
+                "  skor_kepribadian DECIMAL(5,4) NULL DEFAULT 4.5000," &
+                "  skor_sosial DECIMAL(5,4) NULL DEFAULT 4.5000," &
+                "  nilai_rata_rata DECIMAL(5,4) NULL DEFAULT 4.5000," &
                 "  saran TEXT NULL," &
                 "  diisi_pada TIMESTAMP DEFAULT CURRENT_TIMESTAMP," &
                 "  UNIQUE KEY uq_pengisian (username, mata_kuliah_id)," &
@@ -258,13 +258,11 @@ Public Module DatabaseHelper
             If Not hasSkorColumn Then
                 Using cmd As New MySqlCommand(
                     "ALTER TABLE edom_pengisian " &
-                    "ADD COLUMN skor_pedagogik DECIMAL(3,2) NULL DEFAULT 4.50, " &
-                    "ADD COLUMN skor_profesional DECIMAL(3,2) NULL DEFAULT 4.50, " &
-                    "ADD COLUMN skor_kepribadian DECIMAL(3,2) NULL DEFAULT 4.50, " &
-                    "ADD COLUMN skor_sosial DECIMAL(3,2) NULL DEFAULT 4.50, " &
-                    "ADD COLUMN nilai_rata_rata DECIMAL(3,2) NULL DEFAULT 4.50, " &
-                    "ADD COLUMN saran TEXT NULL",
-                    connection)
+                    "MODIFY COLUMN skor_pedagogik DECIMAL(5,4) NULL DEFAULT 4.5000, " &
+                    "MODIFY COLUMN skor_profesional DECIMAL(5,4) NULL DEFAULT 4.5000, " &
+                    "MODIFY COLUMN skor_kepribadian DECIMAL(5,4) NULL DEFAULT 4.5000, " &
+                    "MODIFY COLUMN skor_sosial DECIMAL(5,4) NULL DEFAULT 4.5000, " &
+                    "MODIFY COLUMN nilai_rata_rata DECIMAL(5,4) NULL DEFAULT 4.5000", connection)
                     cmd.ExecuteNonQuery()
                 End Using
             End If
@@ -1906,11 +1904,11 @@ Public Module DatabaseHelper
                 Using cmd As New MySqlCommand(avgScoreQuery, connection)
                     Using reader As MySqlDataReader = cmd.ExecuteReader()
                         If reader.Read() Then
-                            stats.RataRataSkor = Math.Round(Convert.ToDouble(reader("avg_total")), 2)
-                            stats.SkorPedagogik = Math.Round(Convert.ToDouble(reader("avg_pedagogik")), 2)
-                            stats.SkorProfesional = Math.Round(Convert.ToDouble(reader("avg_profesional")), 2)
-                            stats.SkorKepribadian = Math.Round(Convert.ToDouble(reader("avg_kepribadian")), 2)
-                            stats.SkorSosial = Math.Round(Convert.ToDouble(reader("avg_sosial")), 2)
+                            stats.RataRataSkor = Math.Round(Convert.ToDouble(reader("avg_total")), 4)
+                            stats.SkorPedagogik = Math.Round(Convert.ToDouble(reader("avg_pedagogik")), 4)
+                            stats.SkorProfesional = Math.Round(Convert.ToDouble(reader("avg_profesional")), 4)
+                            stats.SkorKepribadian = Math.Round(Convert.ToDouble(reader("avg_kepribadian")), 4)
+                            stats.SkorSosial = Math.Round(Convert.ToDouble(reader("avg_sosial")), 4)
                         End If
                     End Using
                 End Using
@@ -2214,7 +2212,7 @@ Public Module DatabaseHelper
 
     Public Function PredikatFuzzyTsukamoto(z As Double) As String
         If z < 50.0 Then Return "Kurang"
-        If z < 75.0 Then Return "Cukup"
+        If z <= 75.0 Then Return "Cukup"
         Return "Baik"
     End Function
 
@@ -2526,7 +2524,7 @@ Public Module DatabaseHelper
                 nilaiPerKompetensi(kompetensi).Add(kv.Value)
             Next
 
-            Dim rataRata As Double = Math.Round(jawaban.Values.Average(), 2)
+            Dim rataRata As Double = Math.Round(jawaban.Values.Average(), 4)
 
             Using transaction As MySqlTransaction = connection.BeginTransaction()
                 Try
@@ -2592,7 +2590,7 @@ Public Module DatabaseHelper
     Private Function RataRataKompetensi(nilaiPerKompetensi As Dictionary(Of String, List(Of Integer)), kompetensi As String) As Object
         Dim nilai As List(Of Integer) = Nothing
         If nilaiPerKompetensi.TryGetValue(kompetensi, nilai) AndAlso nilai.Count > 0 Then
-            Return Math.Round(nilai.Average(), 2)
+            Return Math.Round(nilai.Average(), 4)
         End If
         Return DBNull.Value
     End Function

@@ -11,13 +11,16 @@ Alur perhitungan:
   5. Defuzzifikasi: Z akhir = jumlah(alpha * z) / jumlah(alpha)
 """
 
+# =====================================================================
 # DATA DASAR
+# =====================================================================
 NAMA_KATEGORI = ["Pedagogik", "Profesional", "Kepribadian", "Sosial"]
 LABEL = ["kurang", "cukup", "baik"]
 
 
-
+# =====================================================================
 # LANGKAH 2 - FUZZIFIKASI INPUT (domain rata-rata 1..5)
+# =====================================================================
 def mu_kurang(x):
     """Kurva TURUN: 1 saat x <= 1, turun linear sampai 0 saat x >= 3."""
     if x <= 1:
@@ -48,9 +51,10 @@ def mu_baik(x):
         return 1.0
 
 
-
+# =====================================================================
 # LANGKAH 4 - HIMPUNAN OUTPUT TSUKAMOTO (domain z 0..100, monoton)
 # Nilai z dicari dari kebalikan kurva, berdasarkan alpha.
+# =====================================================================
 def z_kurang(alpha):
     """Kurva turun (1 di z<=25, 0 di z>=50)  ->  z = 50 - 25*alpha"""
     return 50 - 25 * alpha
@@ -69,9 +73,10 @@ def z_baik(alpha):
 FUNGSI_Z = {"kurang": z_kurang, "cukup": z_cukup, "baik": z_baik}
 
 
-
+# =====================================================================
 # LANGKAH 3 - BASIS ATURAN (81 aturan, ditulis satu per satu)
 # Format: (no, Pedagogik, Profesional, Kepribadian, Sosial, KESIMPULAN)
+# =====================================================================
 ATURAN = [
     ( 1, "kurang", "kurang", "kurang", "kurang", "kurang"),
     ( 2, "kurang", "kurang", "kurang", "cukup",  "kurang"),
@@ -157,8 +162,9 @@ ATURAN = [
 ]
 
 
-
+# =====================================================================
 # PROSES PERHITUNGAN
+# =====================================================================
 def hitung_rata_rata(jawaban):
     """Langkah 1: rata-rata nilai tiap kategori."""
     rata = {}
@@ -206,8 +212,6 @@ def evaluasi_aturan(mu):
 def defuzzifikasi(hasil_aturan):
     """Langkah 5: rata-rata terbobot  Z = sum(alpha*z) / sum(alpha)."""
     total_alpha = sum(r["alpha"] for r in hasil_aturan)
-    if total_alpha == 0:
-        return 0.0
     total_alpha_z = sum(r["alpha"] * r["z"] for r in hasil_aturan)
     return total_alpha_z / total_alpha
 
@@ -215,7 +219,7 @@ def defuzzifikasi(hasil_aturan):
 def predikat(z):
     if z < 50:
         return "Kurang"
-    elif z < 75:
+    elif z <= 75:
         return "Cukup"
     else:
         return "Baik"
@@ -229,42 +233,10 @@ def hitung(jawaban):
     return rata, mu, hasil_aturan, z_akhir
 
 
-def hitung_dari_rata_rata(pedagogik, profesional, kepribadian, sosial):
-    """Hitung Fuzzy Tsukamoto langsung dari 4 nilai rata-rata kompetensi (skala 1..5)."""
-    rata = {
-        "Pedagogik": float(pedagogik),
-        "Profesional": float(profesional),
-        "Kepribadian": float(kepribadian),
-        "Sosial": float(sosial),
-    }
-    if any(v <= 0 for v in rata.values()):
-        return rata, {}, [], 0.0, "Belum Ada Nilai"
-
-    mu = fuzzifikasi(rata)
-    hasil_aturan = evaluasi_aturan(mu)
-    z_akhir = defuzzifikasi(hasil_aturan)
-    return rata, mu, hasil_aturan, z_akhir, predikat(z_akhir)
-
-
-
-# CONTOH PENGGUNAAN & CLI JSON UNTUK VB.NET
+# =====================================================================
+# CONTOH PENGGUNAAN
+# =====================================================================
 if __name__ == "__main__":
-    import json
-    import sys
-
-    args = [a for a in sys.argv[1:] if a != "--json"]
-    if len(args) == 4:
-        ped, prof, kep, sos = (float(x) for x in args)
-        rata, mu, hasil_aturan, z_akhir, label_predikat = hitung_dari_rata_rata(ped, prof, kep, sos)
-        aktif = [r for r in hasil_aturan if r["alpha"] > 0]
-        print(json.dumps({
-            "rata_rata": rata,
-            "z_akhir": round(z_akhir, 4),
-            "predikat": label_predikat,
-            "aturan_aktif": len(aktif),
-        }))
-        sys.exit(0)
-
     contoh = {
         "Pedagogik":   [4, 3, 4, 5, 3, 4, 4, 3, 4],
         "Profesional": [3, 3, 4, 3, 2, 3, 3, 2],
