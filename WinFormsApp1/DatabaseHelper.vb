@@ -6,12 +6,80 @@ Imports MySql.Data.MySqlClient
 
 Public Module DatabaseHelper
 
-    Private Const ConnectionString As String =
+    Private Const BaseConnectionString As String =
         "Server=localhost;" &
         "Port=3306;" &
         "Database=winforms_login;" &
-        "Uid=root;" &
-        "Pwd=raja123;"
+        "Uid=root;"
+
+    Private resolvedConnectionString As String
+
+    ' Otomatis mendeteksi password MySQL lokal (kosong untuk default Laragon/XAMPP, atau password lokal rekan tim)
+    ' lalu menyimpannya di cache %LocalAppData%\EDOM agar tidak bentrok saat git pull / push.
+    Private ReadOnly Property ConnectionString As String
+        Get
+            If String.IsNullOrEmpty(resolvedConnectionString) Then
+                resolvedConnectionString = ResolveConnectionString()
+            End If
+            Return resolvedConnectionString
+        End Get
+    End Property
+
+    <DebuggerNonUserCode()>
+    Private Function ResolveConnectionString() As String
+        Dim candidates As New List(Of String)()
+
+        Dim envPwd As String = Environment.GetEnvironmentVariable("EDOM_MYSQL_PASSWORD")
+        If envPwd IsNot Nothing Then
+            candidates.Add(envPwd)
+        End If
+
+        Dim cacheFile As String = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "EDOM",
+            "mysql_pwd.cache")
+        Try
+            If File.Exists(cacheFile) Then
+                Dim cached As String = File.ReadAllText(cacheFile)
+                If Not candidates.Contains(cached) Then candidates.Add(cached)
+            End If
+        Catch
+        End Try
+
+        For Each pwd In New String() {"", "raja123"}
+            If Not candidates.Contains(pwd) Then candidates.Add(pwd)
+        Next
+
+        For Each pwd In candidates
+            Dim probeBuilder As New MySqlConnectionStringBuilder(BaseConnectionString) With {
+                .Database = "",
+                .Password = pwd,
+                .ConnectionTimeout = 3
+            }
+            Try
+                Using probeConn As New MySqlConnection(probeBuilder.ConnectionString)
+                    probeConn.Open()
+                End Using
+
+                Try
+                    Directory.CreateDirectory(Path.GetDirectoryName(cacheFile))
+                    File.WriteAllText(cacheFile, pwd)
+                Catch
+                End Try
+
+                Dim finalBuilder As New MySqlConnectionStringBuilder(BaseConnectionString) With {
+                    .Password = pwd
+                }
+                Return finalBuilder.ConnectionString
+            Catch ex As MySqlException When ex.Number = 1045
+                ' Password tidak cocok di perangkat ini, coba kandidat berikutnya
+            Catch
+                Exit For
+            End Try
+        Next
+
+        Return BaseConnectionString & "Pwd=;"
+    End Function
 
     Public Const RoleAdmin As String = "admin"
     Public Const RoleMahasiswa As String = "mahasiswa"
