@@ -357,15 +357,16 @@ Public Module DatabaseHelper
             End Using
 
             Dim asepId As Integer = EnsureDaftarAkunDosen(connection)
-
-            If asepId > 0 Then
-                EnsureSampleEdomFeedback(connection)
-            End If
         Catch
         End Try
 
         Try
             EnsureInstrumenEdom(connection)
+        Catch
+        End Try
+
+        Try
+            EnsureSampleEdomFeedback(connection)
         Catch
         End Try
 
@@ -1202,6 +1203,66 @@ Public Module DatabaseHelper
         Next
     End Sub
 
+    ' Preset jawaban per butir (skala 1-5) untuk 4 data contoh EDOM agar skor di edom_pengisian,
+    ' Rincian Nilai per Butir, dan form Lihat/Ubah Evaluasi selalu 100% sinkron.
+    Private Function GetSampleJawabanPreset(username As String, mataKuliahNama As String) As Dictionary(Of String, Integer())
+        Dim key As String = $"{If(username, "").Trim()}|{If(mataKuliahNama, "").Trim().ToLowerInvariant()}"
+        Select Case key
+            Case "2507411026|pemrograman web lanjut"
+                Return New Dictionary(Of String, Integer())(StringComparer.OrdinalIgnoreCase) From {
+                    {KompetensiPedagogik, New Integer() {5, 5, 5, 5, 5, 4, 5, 4, 5}},
+                    {KompetensiProfesional, New Integer() {5, 5, 5, 5, 5, 4, 5, 5}},
+                    {KompetensiKepribadian, New Integer() {5, 5, 5, 5, 5, 5}},
+                    {KompetensiSosial, New Integer() {5, 5, 4, 5}}
+                }
+            Case "2507411027|pemrograman web lanjut"
+                Return New Dictionary(Of String, Integer())(StringComparer.OrdinalIgnoreCase) From {
+                    {KompetensiPedagogik, New Integer() {5, 4, 5, 5, 4, 4, 5, 4, 5}},
+                    {KompetensiProfesional, New Integer() {5, 5, 4, 5, 4, 4, 4, 5}},
+                    {KompetensiKepribadian, New Integer() {5, 5, 5, 4, 4, 5}},
+                    {KompetensiSosial, New Integer() {5, 5, 4, 4}}
+                }
+            Case "2507411029|pemrograman web lanjut"
+                Return New Dictionary(Of String, Integer())(StringComparer.OrdinalIgnoreCase) From {
+                    {KompetensiPedagogik, New Integer() {5, 5, 4, 5, 5, 4, 4, 5, 4}},
+                    {KompetensiProfesional, New Integer() {5, 5, 5, 4, 5, 4, 5, 5}},
+                    {KompetensiKepribadian, New Integer() {5, 5, 5, 5, 4, 5}},
+                    {KompetensiSosial, New Integer() {4, 5, 4, 5}}
+                }
+            Case "2507411026|pemrograman basis data"
+                Return New Dictionary(Of String, Integer())(StringComparer.OrdinalIgnoreCase) From {
+                    {KompetensiPedagogik, New Integer() {5, 5, 4, 5, 5, 4, 5, 5, 4}},
+                    {KompetensiProfesional, New Integer() {5, 5, 5, 5, 5, 4, 4, 5}},
+                    {KompetensiKepribadian, New Integer() {5, 5, 4, 5, 4, 5}},
+                    {KompetensiSosial, New Integer() {5, 5, 4, 5}}
+                }
+            Case Else
+                Return Nothing
+        End Select
+    End Function
+
+    Private Function DistribusiNilaiKompetensi(targetSkor As Double, jumlahButir As Integer, offset As Integer) As Integer()
+        Dim hasil(jumlahButir - 1) As Integer
+        If jumlahButir <= 0 Then Return hasil
+
+        Dim targetClamped As Double = Math.Max(1.0, Math.Min(5.0, If(targetSkor > 0, targetSkor, 4.5)))
+        Dim total As Integer = CInt(Math.Round(targetClamped * jumlahButir, MidpointRounding.AwayFromZero))
+        total = Math.Max(jumlahButir, Math.Min(jumlahButir * 5, total))
+
+        Dim dasar As Integer = total \ jumlahButir
+        Dim sisa As Integer = total Mod jumlahButir
+
+        For i As Integer = 0 To jumlahButir - 1
+            hasil(i) = dasar
+        Next
+        For k As Integer = 0 To sisa - 1
+            Dim idx As Integer = (k + Math.Abs(offset)) Mod jumlahButir
+            hasil(idx) += 1
+        Next
+
+        Return hasil
+    End Function
+
     Private Sub EnsureSampleEdomFeedback(connection As MySqlConnection)
         Dim count As Integer
         Using checkCmd As New MySqlCommand("SELECT COUNT(*) FROM edom_pengisian", connection)
@@ -1210,18 +1271,20 @@ Public Module DatabaseHelper
 
         If count = 0 Then
             Dim mkIdWeb As Integer = 0
-            Using cmd As New MySqlCommand("SELECT id FROM mata_kuliah WHERE nama = 'Pemrograman Web Lanjut' AND kelas = 'TI 3C' LIMIT 1", connection)
+            Using cmd As New MySqlCommand(
+                "SELECT id FROM mata_kuliah WHERE nama = 'Pemrograman Web Lanjut' AND kelas = 'TI 3C' ORDER BY id ASC LIMIT 1",
+                connection)
                 Dim res = cmd.ExecuteScalar()
                 If res IsNot Nothing AndAlso res IsNot DBNull.Value Then mkIdWeb = Convert.ToInt32(res)
             End Using
 
             If mkIdWeb > 0 Then
                 Using insertCmd As New MySqlCommand(
-                    "INSERT INTO edom_pengisian (username, mata_kuliah_id, skor_pedagogik, skor_profesional, skor_kepribadian, skor_sosial, nilai_rata_rata, saran) " &
+                    "INSERT INTO edom_pengisian (username, mata_kuliah_id, skor_pedagogik, skor_profesional, skor_kepribadian, skor_sosial, nilai_rata_rata, saran, diisi_pada) " &
                     "VALUES " &
-                    "('2507411026', @id, 4.80, 4.90, 5.00, 4.70, 4.85, 'Penyampaian materi sangat interaktif dan mudah dipahami. Contoh coding langsung relevan dengan industri.'), " &
-                    "('2507411027', @id, 4.50, 4.60, 4.70, 4.60, 4.60, 'Dosen sangat ramah dan sabar membimbing saat mahasiswa mengalami error saat praktikum.'), " &
-                    "('2507411029', @id, 4.60, 4.70, 4.80, 4.50, 4.65, 'Modul dan slide presentasi lengkap, penjelasan tugas terstruktur dengan baik.')",
+                    "('2507411026', @id, 4.78, 4.88, 5.00, 4.75, 4.85, 'Penyampaian materi sangat interaktif dan mudah dipahami. Contoh coding langsung relevan dengan industri.', NOW() - INTERVAL 3 DAY), " &
+                    "('2507411027', @id, 4.56, 4.50, 4.67, 4.50, 4.56, 'Dosen sangat ramah dan sabar membimbing saat mahasiswa mengalami error saat praktikum.', NOW() - INTERVAL 2 DAY), " &
+                    "('2507411029', @id, 4.56, 4.75, 4.83, 4.50, 4.67, 'Modul dan slide presentasi lengkap, penjelasan tugas terstruktur dengan baik.', NOW() - INTERVAL 1 DAY)",
                     connection)
                     insertCmd.Parameters.AddWithValue("@id", mkIdWeb)
                     insertCmd.ExecuteNonQuery()
@@ -1229,22 +1292,172 @@ Public Module DatabaseHelper
             End If
 
             Dim mkIdDb As Integer = 0
-            Using cmd As New MySqlCommand("SELECT id FROM mata_kuliah WHERE nama = 'Pemrograman Basis Data' AND kelas = 'TI 3C' LIMIT 1", connection)
+            Using cmd As New MySqlCommand(
+                "SELECT id FROM mata_kuliah WHERE nama = 'Pemrograman Basis Data' AND kelas = 'TI 3C' ORDER BY id ASC LIMIT 1",
+                connection)
                 Dim res = cmd.ExecuteScalar()
                 If res IsNot Nothing AndAlso res IsNot DBNull.Value Then mkIdDb = Convert.ToInt32(res)
             End Using
 
             If mkIdDb > 0 Then
                 Using insertCmd As New MySqlCommand(
-                    "INSERT INTO edom_pengisian (username, mata_kuliah_id, skor_pedagogik, skor_profesional, skor_kepribadian, skor_sosial, nilai_rata_rata, saran) " &
+                    "INSERT INTO edom_pengisian (username, mata_kuliah_id, skor_pedagogik, skor_profesional, skor_kepribadian, skor_sosial, nilai_rata_rata, saran, diisi_pada) " &
                     "VALUES " &
-                    "('2507411026', @id, 4.70, 4.80, 4.60, 4.70, 4.70, 'Latihan query SQL dan normalisasi dijelaskan tahap demi tahap.')",
+                    "('2507411026', @id, 4.67, 4.75, 4.67, 4.75, 4.70, 'Latihan query SQL dan normalisasi dijelaskan tahap demi tahap.', NOW() - INTERVAL 2 DAY)",
                     connection)
                     insertCmd.Parameters.AddWithValue("@id", mkIdDb)
                     insertCmd.ExecuteNonQuery()
                 End Using
             End If
         End If
+
+        ' Lengkapi jawaban per butir (edom_jawaban) untuk pengisian sample/lama yang belum memilikinya,
+        ' lalu samakan rata-rata di edom_pengisian agar Dashboard Dosen, Rincian Butir, dan form Mahasiswa sinkron.
+        BackfillJawabanPengisianLama(connection)
+    End Sub
+
+    Private Sub BackfillJawabanPengisianLama(connection As MySqlConnection)
+        Dim pengisianTanpaJawaban As New List(Of (
+            Id As Long,
+            Username As String,
+            MataKuliahNama As String,
+            Ped As Double,
+            Prof As Double,
+            Kep As Double,
+            Sos As Double
+        ))
+
+        Const cariQuery As String =
+            "SELECT p.id, p.username, mk.nama AS mk_nama, " &
+            "  COALESCE(p.skor_pedagogik, 4.50) AS skor_pedagogik, " &
+            "  COALESCE(p.skor_profesional, 4.50) AS skor_profesional, " &
+            "  COALESCE(p.skor_kepribadian, 4.50) AS skor_kepribadian, " &
+            "  COALESCE(p.skor_sosial, 4.50) AS skor_sosial " &
+            "FROM edom_pengisian p " &
+            "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
+            "WHERE NOT EXISTS (SELECT 1 FROM edom_jawaban j WHERE j.pengisian_id = p.id)"
+
+        Using cmd As New MySqlCommand(cariQuery, connection)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    pengisianTanpaJawaban.Add((
+                        Convert.ToInt64(reader("id")),
+                        reader.GetString("username"),
+                        reader.GetString("mk_nama"),
+                        Convert.ToDouble(reader("skor_pedagogik")),
+                        Convert.ToDouble(reader("skor_profesional")),
+                        Convert.ToDouble(reader("skor_kepribadian")),
+                        Convert.ToDouble(reader("skor_sosial"))
+                    ))
+                End While
+            End Using
+        End Using
+
+        If pengisianTanpaJawaban.Count = 0 Then Return
+
+        Dim pertanyaanAktif As New List(Of (Id As Integer, Nomor As Integer, Kompetensi As String))
+        Using cmd As New MySqlCommand(
+            "SELECT id, nomor, LOWER(TRIM(kompetensi)) AS kompetensi FROM edom_pertanyaan WHERE aktif = 1 ORDER BY nomor",
+            connection)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    pertanyaanAktif.Add((
+                        Convert.ToInt32(reader("id")),
+                        Convert.ToInt32(reader("nomor")),
+                        reader.GetString("kompetensi")
+                    ))
+                End While
+            End Using
+        End Using
+
+        If pertanyaanAktif.Count = 0 Then Return
+
+        Dim pertanyaanPerKompetensi = pertanyaanAktif _
+            .GroupBy(Function(q) q.Kompetensi, StringComparer.OrdinalIgnoreCase) _
+            .ToDictionary(Function(g) g.Key, Function(g) g.ToList(), StringComparer.OrdinalIgnoreCase)
+
+        For Each row In pengisianTanpaJawaban
+            Dim preset = GetSampleJawabanPreset(row.Username, row.MataKuliahNama)
+            Dim targetPerKompetensi As New Dictionary(Of String, Double)(StringComparer.OrdinalIgnoreCase) From {
+                {KompetensiPedagogik, row.Ped},
+                {KompetensiProfesional, row.Prof},
+                {KompetensiKepribadian, row.Kep},
+                {KompetensiSosial, row.Sos}
+            }
+
+            Dim jawabanPerPertanyaan As New List(Of (PertanyaanId As Integer, Nilai As Integer))
+            Dim nilaiPerKompetensi As New Dictionary(Of String, List(Of Integer))(StringComparer.OrdinalIgnoreCase)
+
+            For Each kompetensi As String In DaftarKompetensi
+                Dim daftarSoal As List(Of (Id As Integer, Nomor As Integer, Kompetensi As String)) = Nothing
+                If Not pertanyaanPerKompetensi.TryGetValue(kompetensi, daftarSoal) OrElse daftarSoal.Count = 0 Then
+                    Continue For
+                End If
+
+                Dim skorButir As Integer() = Nothing
+                If preset IsNot Nothing AndAlso preset.TryGetValue(kompetensi, skorButir) AndAlso skorButir.Length > 0 Then
+                    Dim mapped(daftarSoal.Count - 1) As Integer
+                    For i As Integer = 0 To daftarSoal.Count - 1
+                        mapped(i) = skorButir(i Mod skorButir.Length)
+                    Next
+                    skorButir = mapped
+                Else
+                    skorButir = DistribusiNilaiKompetensi(targetPerKompetensi(kompetensi), daftarSoal.Count, CInt(row.Id Mod Integer.MaxValue))
+                End If
+
+                Dim listNilai As New List(Of Integer)
+                For i As Integer = 0 To daftarSoal.Count - 1
+                    Dim n As Integer = Math.Max(1, Math.Min(5, skorButir(i)))
+                    jawabanPerPertanyaan.Add((daftarSoal(i).Id, n))
+                    listNilai.Add(n)
+                Next
+                nilaiPerKompetensi(kompetensi) = listNilai
+            Next
+
+            If jawabanPerPertanyaan.Count = 0 Then Continue For
+
+            Dim rataTotal As Double = Math.Round(jawabanPerPertanyaan.Average(Function(x) x.Nilai), 4)
+
+            Using tx As MySqlTransaction = connection.BeginTransaction()
+                Try
+                    Using insCmd As New MySqlCommand(
+                        "INSERT IGNORE INTO edom_jawaban (pengisian_id, pertanyaan_id, nilai) VALUES (@pid, @qid, @val)",
+                        connection, tx)
+                        insCmd.Parameters.AddWithValue("@pid", row.Id)
+                        insCmd.Parameters.Add("@qid", MySqlDbType.Int32)
+                        insCmd.Parameters.Add("@val", MySqlDbType.Int32)
+
+                        For Each item In jawabanPerPertanyaan
+                            insCmd.Parameters("@qid").Value = item.PertanyaanId
+                            insCmd.Parameters("@val").Value = item.Nilai
+                            insCmd.ExecuteNonQuery()
+                        Next
+                    End Using
+
+                    Using updCmd As New MySqlCommand(
+                        "UPDATE edom_pengisian SET " &
+                        "  skor_pedagogik = @ped, " &
+                        "  skor_profesional = @pro, " &
+                        "  skor_kepribadian = @kep, " &
+                        "  skor_sosial = @sos, " &
+                        "  nilai_rata_rata = @avg " &
+                        "WHERE id = @id", connection, tx)
+                        updCmd.Parameters.AddWithValue("@ped", RataRataKompetensi(nilaiPerKompetensi, KompetensiPedagogik))
+                        updCmd.Parameters.AddWithValue("@pro", RataRataKompetensi(nilaiPerKompetensi, KompetensiProfesional))
+                        updCmd.Parameters.AddWithValue("@kep", RataRataKompetensi(nilaiPerKompetensi, KompetensiKepribadian))
+                        updCmd.Parameters.AddWithValue("@sos", RataRataKompetensi(nilaiPerKompetensi, KompetensiSosial))
+                        updCmd.Parameters.AddWithValue("@avg", rataTotal)
+                        updCmd.Parameters.AddWithValue("@id", row.Id)
+                        updCmd.ExecuteNonQuery()
+                    End Using
+
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        Next
     End Sub
 
     ' Returns the account's role, or Nothing when the credentials don't match.

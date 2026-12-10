@@ -843,28 +843,169 @@ ON DUPLICATE KEY UPDATE
     dosen_id = VALUES(dosen_id);
 
 -- ============================================================================
--- DATA CONTOH HASIL PENGISIAN EDOM
+-- DATA CONTOH HASIL PENGISIAN EDOM (Sinkron dengan 27 jawaban di edom_jawaban)
 -- ============================================================================
 INSERT INTO edom_pengisian (username, mata_kuliah_id, skor_pedagogik, skor_profesional, skor_kepribadian, skor_sosial, nilai_rata_rata, saran, diisi_pada)
-SELECT '2507411026', MIN(mk.id), 4.80, 4.90, 5.00, 4.70, 4.85, 'Penyampaian materi sangat interaktif dan mudah dipahami. Contoh coding langsung relevan dengan industri.', NOW() - INTERVAL 3 DAY
+SELECT '2507411026', MIN(mk.id), 4.78, 4.88, 5.00, 4.75, 4.85, 'Penyampaian materi sangat interaktif dan mudah dipahami. Contoh coding langsung relevan dengan industri.', NOW() - INTERVAL 3 DAY
 FROM mata_kuliah mk WHERE mk.nama = 'Pemrograman Web Lanjut' AND mk.kelas = 'TI 3C'
 HAVING MIN(mk.id) IS NOT NULL
-ON DUPLICATE KEY UPDATE nilai_rata_rata = VALUES(nilai_rata_rata);
+ON DUPLICATE KEY UPDATE
+    skor_pedagogik = VALUES(skor_pedagogik),
+    skor_profesional = VALUES(skor_profesional),
+    skor_kepribadian = VALUES(skor_kepribadian),
+    skor_sosial = VALUES(skor_sosial),
+    nilai_rata_rata = VALUES(nilai_rata_rata);
 
 INSERT INTO edom_pengisian (username, mata_kuliah_id, skor_pedagogik, skor_profesional, skor_kepribadian, skor_sosial, nilai_rata_rata, saran, diisi_pada)
-SELECT '2507411027', MIN(mk.id), 4.50, 4.60, 4.70, 4.60, 4.60, 'Dosen sangat ramah dan sabar membimbing saat mahasiswa mengalami error saat praktikum.', NOW() - INTERVAL 2 DAY
+SELECT '2507411027', MIN(mk.id), 4.56, 4.50, 4.67, 4.50, 4.56, 'Dosen sangat ramah dan sabar membimbing saat mahasiswa mengalami error saat praktikum.', NOW() - INTERVAL 2 DAY
 FROM mata_kuliah mk WHERE mk.nama = 'Pemrograman Web Lanjut' AND mk.kelas = 'TI 3C'
 HAVING MIN(mk.id) IS NOT NULL
-ON DUPLICATE KEY UPDATE nilai_rata_rata = VALUES(nilai_rata_rata);
+ON DUPLICATE KEY UPDATE
+    skor_pedagogik = VALUES(skor_pedagogik),
+    skor_profesional = VALUES(skor_profesional),
+    skor_kepribadian = VALUES(skor_kepribadian),
+    skor_sosial = VALUES(skor_sosial),
+    nilai_rata_rata = VALUES(nilai_rata_rata);
 
 INSERT INTO edom_pengisian (username, mata_kuliah_id, skor_pedagogik, skor_profesional, skor_kepribadian, skor_sosial, nilai_rata_rata, saran, diisi_pada)
-SELECT '2507411029', MIN(mk.id), 4.60, 4.70, 4.80, 4.50, 4.65, 'Modul dan slide presentasi lengkap, penjelasan tugas terstruktur dengan baik.', NOW() - INTERVAL 1 DAY
+SELECT '2507411029', MIN(mk.id), 4.56, 4.75, 4.83, 4.50, 4.67, 'Modul dan slide presentasi lengkap, penjelasan tugas terstruktur dengan baik.', NOW() - INTERVAL 1 DAY
 FROM mata_kuliah mk WHERE mk.nama = 'Pemrograman Web Lanjut' AND mk.kelas = 'TI 3C'
 HAVING MIN(mk.id) IS NOT NULL
-ON DUPLICATE KEY UPDATE nilai_rata_rata = VALUES(nilai_rata_rata);
+ON DUPLICATE KEY UPDATE
+    skor_pedagogik = VALUES(skor_pedagogik),
+    skor_profesional = VALUES(skor_profesional),
+    skor_kepribadian = VALUES(skor_kepribadian),
+    skor_sosial = VALUES(skor_sosial),
+    nilai_rata_rata = VALUES(nilai_rata_rata);
 
 INSERT INTO edom_pengisian (username, mata_kuliah_id, skor_pedagogik, skor_profesional, skor_kepribadian, skor_sosial, nilai_rata_rata, saran, diisi_pada)
-SELECT '2507411026', MIN(mk.id), 4.70, 4.80, 4.60, 4.70, 4.70, 'Latihan query SQL dan normalisasi dijelaskan tahap demi tahap.', NOW() - INTERVAL 2 DAY
+SELECT '2507411026', MIN(mk.id), 4.67, 4.75, 4.67, 4.75, 4.70, 'Latihan query SQL dan normalisasi dijelaskan tahap demi tahap.', NOW() - INTERVAL 2 DAY
 FROM mata_kuliah mk WHERE mk.nama = 'Pemrograman Basis Data' AND mk.kelas = 'TI 3C'
 HAVING MIN(mk.id) IS NOT NULL
-ON DUPLICATE KEY UPDATE nilai_rata_rata = VALUES(nilai_rata_rata);
+ON DUPLICATE KEY UPDATE
+    skor_pedagogik = VALUES(skor_pedagogik),
+    skor_profesional = VALUES(skor_profesional),
+    skor_kepribadian = VALUES(skor_kepribadian),
+    skor_sosial = VALUES(skor_sosial),
+    nilai_rata_rata = VALUES(nilai_rata_rata);
+
+-- Jawaban per butir (1-27) untuk 4 data contoh EDOM di atas
+INSERT IGNORE INTO edom_jawaban (pengisian_id, pertanyaan_id, nilai)
+SELECT p.id, q.id, s.nilai
+FROM (
+    -- 2507411026 - Pemrograman Web Lanjut (Ped: 4.78, Prof: 4.88, Kep: 5.00, Sos: 4.75, Avg: 4.85)
+    SELECT '2507411026' AS username, 'Pemrograman Web Lanjut' AS mk_nama, 1 AS nomor, 5 AS nilai
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 2,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 3,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 4,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 5,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 6,  4
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 7,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 8,  4
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 9,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 10, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 11, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 12, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 13, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 14, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 15, 4
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 16, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 17, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 18, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 19, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 20, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 21, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 22, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 23, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 24, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 25, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 26, 4
+    UNION ALL SELECT '2507411026', 'Pemrograman Web Lanjut', 27, 5
+    -- 2507411027 - Pemrograman Web Lanjut (Ped: 4.56, Prof: 4.50, Kep: 4.67, Sos: 4.50, Avg: 4.56)
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 1,  5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 2,  4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 3,  5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 4,  5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 5,  4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 6,  4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 7,  5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 8,  4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 9,  5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 10, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 11, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 12, 4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 13, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 14, 4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 15, 4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 16, 4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 17, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 18, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 19, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 20, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 21, 4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 22, 4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 23, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 24, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 25, 5
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 26, 4
+    UNION ALL SELECT '2507411027', 'Pemrograman Web Lanjut', 27, 4
+    -- 2507411029 - Pemrograman Web Lanjut (Ped: 4.56, Prof: 4.75, Kep: 4.83, Sos: 4.50, Avg: 4.67)
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 1,  5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 2,  5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 3,  4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 4,  5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 5,  5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 6,  4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 7,  4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 8,  5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 9,  4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 10, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 11, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 12, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 13, 4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 14, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 15, 4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 16, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 17, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 18, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 19, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 20, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 21, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 22, 4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 23, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 24, 4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 25, 5
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 26, 4
+    UNION ALL SELECT '2507411029', 'Pemrograman Web Lanjut', 27, 5
+    -- 2507411026 - Pemrograman Basis Data (Ped: 4.67, Prof: 4.75, Kep: 4.67, Sos: 4.75, Avg: 4.70)
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 1,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 2,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 3,  4
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 4,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 5,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 6,  4
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 7,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 8,  5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 9,  4
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 10, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 11, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 12, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 13, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 14, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 15, 4
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 16, 4
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 17, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 18, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 19, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 20, 4
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 21, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 22, 4
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 23, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 24, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 25, 5
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 26, 4
+    UNION ALL SELECT '2507411026', 'Pemrograman Basis Data', 27, 5
+) AS s
+INNER JOIN mata_kuliah mk ON mk.nama = s.mk_nama AND mk.kelas = 'TI 3C'
+INNER JOIN edom_pengisian p ON p.username = s.username AND p.mata_kuliah_id = mk.id
+INNER JOIN edom_pertanyaan q ON q.nomor = s.nomor;
