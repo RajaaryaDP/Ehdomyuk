@@ -15,6 +15,7 @@ Public Class Dashboard
     Private initializingPeriode As Boolean
     Private currentKelas As String = "TI 3C"
     Private lastTotalTersedia As Integer = -1
+    Private ReadOnly headerTooltip As New ToolTip()
 
     Public Sub New()
         InitializeComponent()
@@ -54,15 +55,17 @@ Public Class Dashboard
     ) Handles MyBase.Load
 
         For Each card As Panel In {cardIpk, cardSemester, cardCourse}
-            AddHandler card.Paint,
+            Dim targetCard As Panel = card
+            AddHandler targetCard.Resize, Sub() targetCard.Invalidate()
+            AddHandler targetCard.Paint,
                 Sub(paintSender As Object, paintArgs As PaintEventArgs)
                     Using borderPen As New Pen(Color.FromArgb(190, 205, 198), 2)
                         paintArgs.Graphics.DrawRectangle(
                             borderPen,
                             0,
                             0,
-                            card.Width - 1,
-                            card.Height - 1
+                            targetCard.Width - 1,
+                            targetCard.Height - 1
                         )
                     End Using
                 End Sub
@@ -70,6 +73,7 @@ Public Class Dashboard
 
         lblAnnouncement.BorderStyle = BorderStyle.None
         lblAnnouncement.Padding = New Padding(16, 14, 16, 14)
+        AddHandler lblAnnouncement.Resize, Sub() lblAnnouncement.Invalidate()
         AddHandler lblAnnouncement.Paint,
             Sub(paintSender As Object, paintArgs As PaintEventArgs)
                 Using borderPen As New Pen(Color.FromArgb(215, 224, 219), 1)
@@ -123,6 +127,8 @@ Public Class Dashboard
 
             lblWelcome.Text = $"Selamat datang, {displayName}"
             lblInfo.Text = $"NIM: {Username}  •  Kelas: {currentKelas}  •  Diperbarui {DateTime.Now:HH.mm.ss}"
+            headerTooltip.SetToolTip(lblWelcome, lblWelcome.Text)
+            headerTooltip.SetToolTip(lblInfo, lblInfo.Text)
 
             Await LoadEdomDashboardAsync(periodeAktif)
         Catch ex As Exception
@@ -227,6 +233,7 @@ Public Class Dashboard
         e As FormClosedEventArgs
     ) Handles MyBase.FormClosed
 
+        headerTooltip.Dispose()
         If Not loggingOut AndAlso Not navigating Then
             Application.Exit()
         End If

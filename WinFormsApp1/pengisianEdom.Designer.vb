@@ -225,7 +225,7 @@ Partial Class pengisianEdom
         btnRefresh.Name = "btnRefresh"
         btnRefresh.Size = New Size(140, 38)
         btnRefresh.TabIndex = 2
-        btnRefresh.Text = "Segarkan"
+        btnRefresh.Text = "Muat ulang"
         btnRefresh.UseVisualStyleBackColor = False
         ' 
         ' pnlCardContainer

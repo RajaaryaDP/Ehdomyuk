@@ -86,7 +86,7 @@ Partial Class FormEvaluasiEdom
         pnlFooter.Controls.Add(btnBatal)
         pnlFooter.Controls.Add(btnSimpan)
         pnlFooter.Dock = DockStyle.Bottom
-        pnlFooter.Location = New Point(0, 690)
+        pnlFooter.Location = New Point(0, 550)
         pnlFooter.Name = "pnlFooter"
         pnlFooter.Size = New Size(720, 70)
         pnlFooter.TabIndex = 2
@@ -148,7 +148,7 @@ Partial Class FormEvaluasiEdom
         pnlBody.Location = New Point(0, 100)
         pnlBody.Name = "pnlBody"
         pnlBody.Padding = New Padding(20, 15, 20, 15)
-        pnlBody.Size = New Size(720, 590)
+        pnlBody.Size = New Size(720, 450)
         pnlBody.TabIndex = 1
         '
         ' flpIsi
@@ -181,13 +181,14 @@ Partial Class FormEvaluasiEdom
         AutoScaleMode = AutoScaleMode.Font
         BackColor = Color.FromArgb(CByte(250), CByte(248), CByte(243))
         CancelButton = btnBatal
-        ClientSize = New Size(720, 760)
+        ClientSize = New Size(720, 620)
         Controls.Add(pnlBody)
         Controls.Add(pnlFooter)
         Controls.Add(pnlHeader)
-        FormBorderStyle = FormBorderStyle.FixedDialog
-        MaximizeBox = False
+        FormBorderStyle = FormBorderStyle.Sizable
+        MaximizeBox = True
         MinimizeBox = False
+        MinimumSize = New Size(540, 460)
         Name = "FormEvaluasiEdom"
         ShowInTaskbar = False
         StartPosition = FormStartPosition.CenterParent

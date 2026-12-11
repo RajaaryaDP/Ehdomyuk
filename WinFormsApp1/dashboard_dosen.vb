@@ -7,6 +7,7 @@ Public Class dashboard_dosen
     Private ReadOnly ActiveMenuColor As Color = Color.FromArgb(114, 142, 109)
     Private ReadOnly InactiveMenuColor As Color = Color.FromArgb(46, 82, 72)
     Private ReadOnly LowProgressColor As Color = Color.FromArgb(176, 42, 55)
+    Private ReadOnly BoldGridFont As New Font("Segoe UI", 9.5F, FontStyle.Bold)
 
     Public Property Username As String
     Public Property LoginForm As Form1
@@ -26,7 +27,12 @@ Public Class dashboard_dosen
         InitializeComponent()
 
         StyleGrid(dgvFeedback)
+        dgvFeedback.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells
+        colFSaran.DefaultCellStyle.WrapMode = DataGridViewTriState.True
+        dgvFeedback.DefaultCellStyle.Padding = New Padding(10, 9, 8, 9)
         StyleGrid(dgvMataKuliahDiajar)
+        colMkRincian.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
+        colMkRincian.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter
         tmrAutoRefresh.Interval = 5000
 
         initializingPeriode = True
@@ -276,30 +282,48 @@ Public Class dashboard_dosen
                 item.NilaiRataRata.ToString("0.00"),
                 If(String.IsNullOrWhiteSpace(item.Saran), "-", item.Saran)
             )
+            dgvFeedback.Rows(rowIndex).Tag = item
             noF += 1
         Next
         dgvFeedback.ClearSelection()
 
-        ' 4. Tabel Mata Kuliah yang Diajar
+        ' 4. Tabel Mata Kuliah yang Diajar (disaring sesuai filter Mata Kuliah & Kelas aktif)
+        Dim filterMk As String = SelectedMataKuliah()
+        Dim filterKelas As String = SelectedKelas()
+        Dim mkTampil As List(Of DosenMkStatistik) = stats.PerMataKuliah.Where(
+            Function(m) (filterKelas.Length = 0 OrElse String.Equals(m.Kelas, filterKelas, StringComparison.OrdinalIgnoreCase)) AndAlso
+                        (filterMk.Length = 0 OrElse String.Equals(If(m.Nama, "").Trim(), filterMk, StringComparison.OrdinalIgnoreCase))
+        ).ToList()
+
         dgvMataKuliahDiajar.Rows.Clear()
         Dim noMk As Integer = 1
-        For Each mk In stats.PerMataKuliah
-            Dim kelasRuang As String = If(
-                String.IsNullOrWhiteSpace(mk.Ruang) OrElse mk.Ruang = "-",
-                mk.Kelas,
-                $"{mk.Kelas} ({mk.Ruang})"
-            )
+        For Each mk In mkTampil
             Dim rowIndex As Integer = dgvMataKuliahDiajar.Rows.Add(
                 noMk,
                 mk.Nama,
-                kelasRuang,
+                mk.Kelas,
                 mk.TotalMahasiswa,
                 mk.Sudah,
                 mk.Belum,
                 $"{mk.Persentase:0.0}%",
                 If(mk.RataRataSkor > 0, mk.RataRataSkor.ToString("0.00"), "-"),
-                mk.Status
+                mk.Status,
+                If(mk.Sudah > 0, "Lihat Butir", "-")
             )
+            Dim statusCell = dgvMataKuliahDiajar.Rows(rowIndex).Cells(colMkStatus.Index)
+            Dim statusLower As String = If(mk.Status, "").Trim().ToLowerInvariant()
+            If statusLower.StartsWith("baik") Then
+                statusCell.Style.ForeColor = Color.FromArgb(30, 59, 51)
+                statusCell.Style.Font = BoldGridFont
+            ElseIf statusLower.StartsWith("cukup") Then
+                statusCell.Style.ForeColor = Color.FromArgb(146, 64, 14)
+                statusCell.Style.Font = BoldGridFont
+            ElseIf statusLower.StartsWith("kurang") Then
+                statusCell.Style.ForeColor = LowProgressColor
+                statusCell.Style.Font = BoldGridFont
+            Else
+                statusCell.Style.ForeColor = Color.FromArgb(108, 117, 125)
+            End If
             dgvMataKuliahDiajar.Rows(rowIndex).Tag = mk
             noMk += 1
         Next
@@ -319,7 +343,10 @@ Public Class dashboard_dosen
     Private Sub dgvMataKuliahDiajar_Paint(sender As Object, e As PaintEventArgs) Handles dgvMataKuliahDiajar.Paint
         If dgvMataKuliahDiajar.Rows.Count > 0 OrElse loadingData Then Return
 
-        Dim emptyMsg As String = $"Belum ada data mata kuliah yang diampu pada {DatabaseHelper.LabelPeriode(SelectedPeriode())}."
+        Dim emptyMsg As String = If(
+            currentMataKuliahList.Count > 0 AndAlso (SelectedMataKuliah().Length > 0 OrElse SelectedKelas().Length > 0),
+            "Tidak ada mata kuliah yang sesuai dengan filter terpilih.",
+            $"Belum ada data mata kuliah yang diampu pada {DatabaseHelper.LabelPeriode(SelectedPeriode())}.")
         Dim area As New Rectangle(
             16,
             dgvMataKuliahDiajar.ColumnHeadersHeight + 16,
@@ -391,7 +418,7 @@ Public Class dashboard_dosen
     End Sub
 
     ' Membuka rata-rata nilai setiap butir instrumen EDOM, mengikuti filter mata kuliah & kelas yang dipilih.
-    Private Sub btnRincianButir_Click(sender As Object, e As EventArgs) Handles btnRincianButir.Click
+    Private Sub btnRincianButir_Click(sender As Object, e As EventArgs) Handles btnMkRincianButir.Click
         If currentDosen Is Nothing Then Return
 
         Dim mk As String = SelectedMataKuliah()
@@ -429,16 +456,44 @@ Public Class dashboard_dosen
         End If
     End Sub
 
-    ' Klik dua kali baris di tabel mata kuliah -> filter otomatis diisi mata kuliah & kelas baris tersebut.
-    Private Async Sub dgvMataKuliahDiajar_CellDoubleClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvMataKuliahDiajar.CellDoubleClick
-        If e.RowIndex < 0 Then Return
+    ' Klik baris di tabel mata kuliah -> jika kolom Rincian Butir diklik, langsung buka rincian per butir kelas tersebut;
+    ' selain itu filter otomatis diisi mata kuliah & kelas baris tersebut lalu buka tab Statistik.
+    Private Async Sub dgvMataKuliahDiajar_CellClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvMataKuliahDiajar.CellClick
+        If e.RowIndex < 0 OrElse loadingData OrElse currentDosen Is Nothing Then Return
 
         Dim mk = TryCast(dgvMataKuliahDiajar.Rows(e.RowIndex).Tag, DosenMkStatistik)
         If mk Is Nothing Then Return
 
+        If e.ColumnIndex = colMkRincian.Index AndAlso mk.Sudah > 0 Then
+            Dim namaMk As String = If(mk.Nama, "").Trim()
+            Dim periodeAktif As String = SelectedPeriode()
+            Dim cakupanMk As String = $"{namaMk}, kelas {mk.Kelas} ({DatabaseHelper.LabelPeriode(periodeAktif)})"
+            Using dlg As New FormRincianButir(currentDosen, mk.Kelas, namaMk, cakupanMk, periodeAktif)
+                dlg.ShowDialog(Me)
+            End Using
+            Return
+        End If
+
         PopulateFilters(If(mk.Nama, "").Trim(), mk.Kelas)
         SwitchSection(isStatistik:=True)
         Await LoadStatistikAsync()
+    End Sub
+
+    Private Sub dgvFeedback_CellClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvFeedback.CellClick
+        If e.RowIndex < 0 Then Return
+
+        Dim item = TryCast(dgvFeedback.Rows(e.RowIndex).Tag, EdomFeedbackItem)
+        If item Is Nothing OrElse String.IsNullOrWhiteSpace(item.Saran) Then Return
+
+        MessageBox.Show(
+            $"Mata Kuliah : {item.MataKuliah}{Environment.NewLine}" &
+            $"Kelas        : {If(String.IsNullOrWhiteSpace(item.Kelas), "-", item.Kelas)}{Environment.NewLine}" &
+            $"Rata-rata    : {item.NilaiRataRata:0.00}{Environment.NewLine}" &
+            $"Waktu        : {item.DiisiPada:dd MMM yyyy, HH:mm}{Environment.NewLine}{Environment.NewLine}" &
+            $"Masukan Mahasiswa:{Environment.NewLine}{item.Saran}",
+            "Detail Masukan Mahasiswa",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information)
     End Sub
 
     ' ---------- UI States & Styling ----------

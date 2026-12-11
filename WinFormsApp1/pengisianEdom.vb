@@ -130,8 +130,7 @@ Public Class pengisianEdom
         Dim matkulText As String
 
         If item.MataKuliahId.HasValue Then
-            Dim ruangText As String = If(String.IsNullOrWhiteSpace(item.Ruang), "-", item.Ruang)
-            matkulText = $"Mata Kuliah: {item.MataKuliahNama}  |  Ruang {ruangText}"
+            matkulText = $"Mata Kuliah: {item.MataKuliahNama}"
         Else
             matkulText = "Belum ada mata kuliah yang diampu"
         End If

@@ -2124,7 +2124,11 @@ Public Module DatabaseHelper
                 "SELECT mk.id, mk.nama, mk.ruang, " &
                 "COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
                 "COUNT(DISTINCT p.username) AS sudah, " &
-                "COALESCE(AVG(p.nilai_rata_rata), 0) AS avg_skor " &
+                "COALESCE(AVG(p.nilai_rata_rata), 0) AS avg_skor, " &
+                "COALESCE(AVG(p.skor_pedagogik), 0) AS avg_pedagogik, " &
+                "COALESCE(AVG(p.skor_profesional), 0) AS avg_profesional, " &
+                "COALESCE(AVG(p.skor_kepribadian), 0) AS avg_kepribadian, " &
+                "COALESCE(AVG(p.skor_sosial), 0) AS avg_sosial " &
                 "FROM mata_kuliah mk " &
                 "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id " &
                 "WHERE mk.dosen_id = @dosenId " &
@@ -2144,16 +2148,30 @@ Public Module DatabaseHelper
                         Dim totalMhsKelas As Integer = If(mahasiswaPerKelas.ContainsKey(mkKelas), mahasiswaPerKelas(mkKelas), 0)
                         Dim sudah As Integer = Convert.ToInt32(reader("sudah"))
                         Dim avgSkor As Double = Convert.ToDouble(reader("avg_skor"))
+                        Dim avgPed As Double = Convert.ToDouble(reader("avg_pedagogik"))
+                        Dim avgProf As Double = Convert.ToDouble(reader("avg_profesional"))
+                        Dim avgKep As Double = Convert.ToDouble(reader("avg_kepribadian"))
+                        Dim avgSos As Double = Convert.ToDouble(reader("avg_sosial"))
                         Dim belum As Integer = Math.Max(0, totalMhsKelas - sudah)
                         Dim persen As Double = If(totalMhsKelas > 0, (CDbl(sudah) / totalMhsKelas) * 100, 0)
 
+                        ' Status Evaluasi dihitung dari skor evaluasi (Fuzzy Tsukamoto), bukan persentase partisipasi
                         Dim status As String = "Belum Ada Pengisian"
-                        If persen >= 75 Then
-                            status = "Sangat Baik (Optimal)"
-                        ElseIf persen >= 50 Then
-                            status = "Cukup Baik"
-                        ElseIf sudah > 0 Then
-                            status = "Perlu Ditingkatkan"
+                        If sudah > 0 AndAlso avgSkor > 0 Then
+                            Dim fuzzyMk As FuzzyTsukamotoDetail = EvaluasiFuzzyTsukamoto(
+                                If(avgPed > 0, avgPed, avgSkor),
+                                If(avgProf > 0, avgProf, avgSkor),
+                                If(avgKep > 0, avgKep, avgSkor),
+                                If(avgSos > 0, avgSos, avgSkor))
+                            If fuzzyMk.HasData Then
+                                status = $"{fuzzyMk.Predikat} ({fuzzyMk.NilaiZ:0.00})"
+                            ElseIf avgSkor >= 3.75 Then
+                                status = "Baik"
+                            ElseIf avgSkor >= 3.0 Then
+                                status = "Cukup"
+                            Else
+                                status = "Kurang"
+                            End If
                         End If
 
                         stats.PerMataKuliah.Add(New DosenMkStatistik With {
@@ -2550,6 +2568,11 @@ Public Module DatabaseHelper
             connection.Open()
             EnsureSchema(connection)
 
+            Try
+                BackfillJawabanPengisianLama(connection)
+            Catch
+            End Try
+
             Using command As New MySqlCommand(query, connection)
                 command.Parameters.AddWithValue("@dosenId", dosenId)
                 command.Parameters.AddWithValue("@periode", cleanPeriode)
@@ -2770,6 +2793,11 @@ Public Module DatabaseHelper
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
             EnsureSchema(connection)
+
+            Try
+                BackfillJawabanPengisianLama(connection)
+            Catch
+            End Try
 
             Using command As New MySqlCommand(query, connection)
                 command.Parameters.AddWithValue("@u", username)
@@ -3185,7 +3213,7 @@ Public Class MataKuliahItem
     Public Property DosenNama As String
 
     Public Overrides Function ToString() As String
-        Return If(String.IsNullOrWhiteSpace(Ruang), Nama, $"{Nama} ({Ruang})")
+        Return If(String.IsNullOrWhiteSpace(Kelas), Nama, $"{Nama} ({Kelas})")
     End Function
 End Class
 

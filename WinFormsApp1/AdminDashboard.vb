@@ -83,6 +83,16 @@ Public Class AdminDashboard
         e As EventArgs
     ) Handles MyBase.Load
 
+        Dim wa As Rectangle = Screen.FromControl(Me).WorkingArea
+        Dim targetW As Integer = Math.Min(Width, wa.Width - 16)
+        Dim targetH As Integer = Math.Min(Height, wa.Height - 16)
+        If targetW > 0 AndAlso targetH > 0 AndAlso (targetW < Width OrElse targetH < Height) Then
+            Size = New Size(targetW, targetH)
+            Location = New Point(
+                wa.Left + Math.Max(0, (wa.Width - Width) \ 2),
+                wa.Top + Math.Max(0, (wa.Height - Height) \ 2))
+        End If
+
         lblRole.Text = If(String.IsNullOrWhiteSpace(Username), "Admin", $"Admin: {Username}")
         Await ShowSectionAsync(btnProgres)
     End Sub
@@ -305,8 +315,7 @@ Public Class AdminDashboard
 
         dgvMk.Rows.Clear()
         For Each item As MataKuliahItem In mataKuliah
-            Dim kelasRuang As String = If(String.IsNullOrWhiteSpace(item.Ruang), item.Kelas, $"{item.Kelas} ({item.Ruang})")
-            Dim rowIndex As Integer = dgvMk.Rows.Add(item.Nama, item.DosenNama, kelasRuang)
+            Dim rowIndex As Integer = dgvMk.Rows.Add(item.Nama, item.DosenNama, item.Kelas)
             dgvMk.Rows(rowIndex).Tag = item
         Next
 
@@ -493,11 +502,10 @@ Public Class AdminDashboard
 
         Dim nama As String = txtMkNama.Text.Trim()
         Dim kelas As String = cmbMkKelas.Text.Trim()
-        Dim ruang As String = txtMkRuang.Text.Trim()
         Dim dosenId As Integer = DirectCast(cmbMkDosen.SelectedItem, DosenItem).Id
         Dim periodeAktif As String = SelectedPeriode()
 
-        Await RunMkActionAsync(Sub() DatabaseHelper.AddMataKuliah(nama, kelas, ruang, dosenId, periodeAktif))
+        Await RunMkActionAsync(Sub() DatabaseHelper.AddMataKuliah(nama, kelas, "", dosenId, periodeAktif))
     End Sub
 
     Private Async Sub btnMkSimpan_Click(sender As Object, e As EventArgs) Handles btnMkSimpan.Click
@@ -506,11 +514,10 @@ Public Class AdminDashboard
         Dim id As Integer = selectedMkId.Value
         Dim nama As String = txtMkNama.Text.Trim()
         Dim kelas As String = cmbMkKelas.Text.Trim()
-        Dim ruang As String = txtMkRuang.Text.Trim()
         Dim dosenId As Integer = DirectCast(cmbMkDosen.SelectedItem, DosenItem).Id
         Dim periodeAktif As String = SelectedPeriode()
 
-        Await RunMkActionAsync(Sub() DatabaseHelper.UpdateMataKuliah(id, nama, kelas, ruang, dosenId, periodeAktif))
+        Await RunMkActionAsync(Sub() DatabaseHelper.UpdateMataKuliah(id, nama, kelas, "", dosenId, periodeAktif))
     End Sub
 
     Private Async Sub btnMkHapus_Click(sender As Object, e As EventArgs) Handles btnMkHapus.Click

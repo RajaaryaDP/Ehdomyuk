@@ -28,12 +28,20 @@ Public Class FormEvaluasiEdom
     End Sub
 
     Private Async Sub FormEvaluasiEdom_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        Dim wa As Rectangle = Screen.FromControl(Me).WorkingArea
+        Dim targetW As Integer = Math.Min(Width, wa.Width - 24)
+        Dim targetH As Integer = Math.Min(Height, wa.Height - 24)
+        If targetW > 0 AndAlso targetH > 0 AndAlso (targetW < Width OrElse targetH < Height) Then
+            Size = New Size(targetW, targetH)
+            Location = New Point(
+                wa.Left + Math.Max(0, (wa.Width - Width) \ 2),
+                wa.Top + Math.Max(0, (wa.Height - Height) \ 2))
+        End If
+
         If _item IsNot Nothing Then
             Dim nidnPart As String = If(String.IsNullOrWhiteSpace(_item.DosenNidn), "", $" ({_item.DosenNidn})")
             lblDosen.Text = $"Dosen: {_item.DosenNama}{nidnPart}"
-
-            Dim ruangPart As String = If(String.IsNullOrWhiteSpace(_item.Ruang), "-", _item.Ruang)
-            lblMatkul.Text = $"Mata Kuliah: {_item.MataKuliahNama}  |  Ruang {ruangPart}"
+            lblMatkul.Text = $"Mata Kuliah: {_item.MataKuliahNama}"
         End If
 
         btnSimpan.Text = If(_item IsNot Nothing AndAlso _item.SudahDievaluasi, "Perbarui Evaluasi", "Kirim Evaluasi")
@@ -92,8 +100,12 @@ Public Class FormEvaluasiEdom
 
     ' ---------- Pembangunan formulir dari tabel edom_pertanyaan ----------
 
+    Private Function HitungLebarKonten() As Integer
+        Return Math.Max(320, pnlBody.ClientSize.Width - pnlBody.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 4)
+    End Function
+
     Private Sub BangunFormulir(sudahDievaluasi As Boolean, jawabanLama As Dictionary(Of Integer, Integer))
-        Dim lebar As Integer = pnlBody.ClientSize.Width - pnlBody.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth
+        Dim lebar As Integer = HitungLebarKonten()
 
         flpIsi.SuspendLayout()
         flpIsi.Controls.Clear()
@@ -144,6 +156,39 @@ Public Class FormEvaluasiEdom
         }
         flpIsi.Controls.Add(txtSaran)
 
+        flpIsi.ResumeLayout(True)
+    End Sub
+
+    Private Sub pnlBody_ClientSizeChanged(sender As Object, e As EventArgs) Handles pnlBody.ClientSizeChanged
+        If _barisPerPertanyaan.Count = 0 Then Return
+
+        Dim lebar As Integer = HitungLebarKonten()
+        Const PaddingDalam As Integer = 16
+        Dim lebarIsi As Integer = lebar - (PaddingDalam * 2)
+
+        flpIsi.SuspendLayout()
+        For Each ctrl As Control In flpIsi.Controls
+            Dim lbl = TryCast(ctrl, Label)
+            If lbl IsNot Nothing Then
+                lbl.MaximumSize = New Size(lebar, 0)
+            ElseIf ctrl Is txtSaran Then
+                ctrl.Width = lebar
+            ElseIf TypeOf ctrl Is Panel Then
+                ctrl.Width = lebar
+                Dim lblPertanyaan = ctrl.Controls.OfType(Of Label)().FirstOrDefault()
+                Dim opsiPanel = ctrl.Controls.OfType(Of FlowLayoutPanel)().FirstOrDefault()
+                If lblPertanyaan IsNot Nothing Then
+                    lblPertanyaan.MaximumSize = New Size(lebarIsi, 0)
+                End If
+                If lblPertanyaan IsNot Nothing AndAlso opsiPanel IsNot Nothing Then
+                    Dim ukuranOpsi As Size = opsiPanel.GetPreferredSize(New Size(lebarIsi, 0))
+                    opsiPanel.Size = New Size(lebarIsi, ukuranOpsi.Height)
+                    opsiPanel.Location = New Point(PaddingDalam - 2, lblPertanyaan.Bottom + 8)
+                    ctrl.Height = opsiPanel.Bottom + 12
+                End If
+                ctrl.Invalidate()
+            End If
+        Next
         flpIsi.ResumeLayout(True)
     End Sub
 
