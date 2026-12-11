@@ -803,11 +803,10 @@ DELETE u1 FROM users u1
 INNER JOIN users u2 ON LOWER(TRIM(u1.username)) = LOWER(TRIM(u2.username)) AND u1.id > u2.id;
 
 INSERT INTO users (username, nama, password, role, kelas, dosen_id)
-SELECT k.uname, k.nama_mhs, '12345', 'mahasiswa', k.kelas, NULL
+SELECT CONCAT('mahasiswa', k.slug), CONCAT('mahasiswa ', LOWER(k.kelas)), '12345', 'mahasiswa', k.kelas, NULL
 FROM (
     SELECT
-        CONCAT('mahasiswa', LOWER(REPLACE(TRIM(mk.kelas), ' ', ''))) AS uname,
-        CONCAT('mahasiswa ', LOWER(TRIM(mk.kelas))) AS nama_mhs,
+        LOWER(REPLACE(TRIM(mk.kelas), ' ', '')) AS slug,
         MIN(TRIM(mk.kelas)) AS kelas
     FROM mata_kuliah mk
     WHERE mk.kelas IS NOT NULL
@@ -816,7 +815,7 @@ FROM (
     GROUP BY LOWER(REPLACE(TRIM(mk.kelas), ' ', ''))
 ) AS k
 WHERE NOT EXISTS (
-    SELECT 1 FROM users u WHERE LOWER(TRIM(u.username)) = LOWER(TRIM(k.uname))
+    SELECT 1 FROM users u WHERE LOWER(TRIM(u.username)) = LOWER(CONCAT('mahasiswa', k.slug))
 );
 
 -- Perbarui gelar lengkap pada 10 dosen pengampu kelas TI 3C

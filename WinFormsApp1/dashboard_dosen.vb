@@ -1,4 +1,4 @@
-﻿Imports System.Drawing
+Imports System.Drawing
 Imports System.Windows.Forms
 Imports MySql.Data.MySqlClient
 
@@ -20,6 +20,7 @@ Public Class dashboard_dosen
     Private isFiltering As Boolean
     Private initializingPeriode As Boolean
     Private checkingUpdates As Boolean
+    Private kelasAutoSelected As Boolean
     Private lastEdomFingerprint As String = ""
     Private WithEvents tmrAutoRefresh As New Timer()
 
@@ -141,8 +142,12 @@ Public Class dashboard_dosen
             If String.Equals(k, preserveKelas, StringComparison.OrdinalIgnoreCase) Then targetIndex = idx
         Next
 
-        ' Kalau mata kuliah hanya diajar di satu kelas, kelasnya langsung dipilih.
-        If targetIndex = 0 AndAlso mkTerpilih.Length > 0 AndAlso daftarKelas.Count = 1 Then targetIndex = 1
+        ' Kalau mata kuliah hanya diajar di satu kelas, kelasnya langsung dipilih secara otomatis.
+        kelasAutoSelected = False
+        If targetIndex = 0 AndAlso mkTerpilih.Length > 0 AndAlso daftarKelas.Count = 1 Then
+            targetIndex = 1
+            kelasAutoSelected = True
+        End If
 
         cmbKelas.SelectedIndex = targetIndex
         cmbKelas.Enabled = daftarKelas.Count > 0
@@ -379,16 +384,19 @@ Public Class dashboard_dosen
         Await LoadStatistikAsync()
     End Sub
 
-    ' Ganti mata kuliah -> daftar kelas disesuaikan, kelas yang sedang dipilih dipertahankan kalau masih ada.
+    ' Ganti mata kuliah -> daftar kelas disesuaikan; kelas yang dipilih otomatis untuk MK 1-kelas
+    ' tidak mengunci filter saat pengguna kembali ke "Semua Mata Kuliah".
     Private Async Sub cmbMataKuliah_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbMataKuliah.SelectedIndexChanged
         If isFiltering Then Return
 
-        PopulateKelas(SelectedKelas())
+        Dim preserveKelas As String = If(kelasAutoSelected, Nothing, SelectedKelas())
+        PopulateKelas(preserveKelas)
         Await LoadStatistikAsync()
     End Sub
 
     Private Async Sub cmbKelas_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbKelas.SelectedIndexChanged
         If isFiltering Then Return
+        kelasAutoSelected = False
         Await LoadStatistikAsync()
     End Sub
 

@@ -10,11 +10,13 @@ Public Class FuzzyTsukamotoChartControl
     Inherits Control
 
     Private Class HitTarget
+        Public Property Key As String
         Public Property VerticalX As Single
         Public Property VerticalTop As Single
         Public Property VerticalBottom As Single
         Public Property Bounds As RectangleF
         Public Property IsRect As Boolean
+        Public Property Priority As Integer
         Public Property TooltipText As String
     End Class
 
@@ -40,6 +42,7 @@ Public Class FuzzyTsukamotoChartControl
     Private _detail As New FuzzyTsukamotoDetail()
     Private ReadOnly _hitTargets As New List(Of HitTarget)()
     Private _hoverTarget As HitTarget
+    Private _hoverKey As String = ""
     Private _hoverPoint As PointF
 
     Public Sub New()
@@ -54,6 +57,8 @@ Public Class FuzzyTsukamotoChartControl
     Public Sub SetData(detail As FuzzyTsukamotoDetail)
         _detail = If(detail, New FuzzyTsukamotoDetail())
         _hoverTarget = Nothing
+        _hoverKey = ""
+        Cursor = Cursors.Default
         Invalidate()
     End Sub
 
@@ -119,61 +124,121 @@ Public Class FuzzyTsukamotoChartControl
             DrawCurvePolyline(g, plot, 1.0, 5.0, WarnaCukup, 2.2F, {(1.0, 0.0), (2.0, 0.0), (3.0, 1.0), (4.0, 0.0), (5.0, 0.0)})
             DrawCurvePolyline(g, plot, 1.0, 5.0, WarnaBaik, 2.2F, {(1.0, 0.0), (3.0, 0.0), (5.0, 1.0)})
 
-            If Not _detail.HasData OrElse _detail.Inputs.Count = 0 Then
+            If Not _detail.HasData OrElse _detail.Inputs Is Nothing OrElse _detail.Inputs.Count = 0 Then
                 DrawEmptyOverlay(g, plot, "Belum ada data pengisian EDOM.")
                 Return
             End If
 
-            ' Garis vertikal solid (tanpa titik-titik) & tag kompetensi anti-tabrakan 2D
-            Dim placedTagRects As New List(Of RectangleF)()
-            Dim tagItems As New List(Of (Rect As RectangleF, Text As String, Color As Color))()
-
+            ' Kelompokkan kompetensi yang memiliki posisi X identik/berimpit agar semua warna
+            ' garis vertikal tetap terlihat berdampingan dan tooltip menampilkan seluruh kompetensi.
+            Dim rawItems As New List(Of (Index As Integer, Input As FuzzyInputKompetensi, Px As Single, Color As Color))()
             For i As Integer = 0 To Math.Min(3, _detail.Inputs.Count - 1)
                 Dim inp = _detail.Inputs(i)
                 Dim xClamped As Double = Math.Max(1.0, Math.Min(5.0, inp.Skor))
                 Dim px As Single = MapX(xClamped, 1.0, 5.0, plot)
-                Dim col As Color = WarnaKompetensi(i)
+                rawItems.Add((i, inp, px, WarnaKompetensi(i)))
+            Next
 
-                Using pen As New Pen(Color.FromArgb(200, col), 1.8F)
-                    g.DrawLine(pen, px, plot.Top, px, plot.Bottom)
-                End Using
-
-                Dim tagText As String = NamaSingkatKompetensi(i)
-                Dim tagSize As SizeF = g.MeasureString(tagText, tagFont)
-                Dim boxW As Single = CSng(Math.Ceiling(tagSize.Width)) + 10.0F
-                Dim boxH As Single = CSng(Math.Ceiling(tagSize.Height)) + 2.0F
-
-                Dim tagX As Single = Math.Max(plot.Left + 2.0F, Math.Min(plot.Right - boxW - 2.0F, px - boxW / 2.0F))
-                Dim tagY As Single = plot.Top + 4.0F
-
-                Dim maxTagY As Single = Math.Max(plot.Top + 4.0F, plot.Bottom - boxH - 2.0F)
-                While tagY <= maxTagY
-                    Dim candidate As New RectangleF(tagX, tagY, boxW, boxH)
-                    Dim padded As New RectangleF(candidate.X - 3.0F, candidate.Y - 2.0F, candidate.Width + 6.0F, candidate.Height + 4.0F)
-                    If Not placedTagRects.Any(Function(r) r.IntersectsWith(padded)) Then
-                        placedTagRects.Add(candidate)
-                        tagItems.Add((candidate, tagText, col))
-                        Exit While
+            Dim clusters As New List(Of List(Of (Index As Integer, Input As FuzzyInputKompetensi, Px As Single, Color As Color)))()
+            For Each item In rawItems.OrderBy(Function(x) x.Px).ThenBy(Function(x) x.Index)
+                Dim matchedCluster As List(Of (Index As Integer, Input As FuzzyInputKompetensi, Px As Single, Color As Color)) = Nothing
+                For Each cl In clusters
+                    Dim anchorItem = cl(0)
+                    Dim sameScoreLabel As Boolean = String.Equals(
+                        item.Input.Skor.ToString("0.00"),
+                        anchorItem.Input.Skor.ToString("0.00"),
+                        StringComparison.Ordinal)
+                    Dim dx As Single = Math.Abs(item.Px - anchorItem.Px)
+                    If dx <= 1.5F OrElse (sameScoreLabel AndAlso dx <= 3.0F) Then
+                        matchedCluster = cl
+                        Exit For
                     End If
-                    tagY += boxH + 4.0F
-                End While
+                Next
+                If matchedCluster Is Nothing Then
+                    clusters.Add(New List(Of (Index As Integer, Input As FuzzyInputKompetensi, Px As Single, Color As Color)) From {item})
+                Else
+                    matchedCluster.Add(item)
+                End If
+            Next
+
+            Dim placedTagRects As New List(Of RectangleF)()
+            Dim tagItems As New List(Of (Rect As RectangleF, Text As String, Color As Color, GroupKey As String, ItemKey As String, Tooltip As String))()
+
+            For cIdx As Integer = 0 To clusters.Count - 1
+                Dim cluster = clusters(cIdx).OrderBy(Function(x) x.Index).ToList()
+                Dim groupPx As Single = CSng(cluster.Average(Function(x) x.Px))
+                Dim groupKey As String = "input-group-" & String.Join("-", cluster.Select(Function(x) x.Index.ToString()))
+                Dim isGroupHovered As Boolean =
+                    String.Equals(_hoverKey, groupKey, StringComparison.Ordinal) OrElse
+                    cluster.Any(Function(x) String.Equals(_hoverKey, $"input-tag-{x.Index}", StringComparison.Ordinal))
+
+                If isGroupHovered Then
+                    Dim bandHalfW As Single = If(cluster.Count > 1, cluster.Count * 1.1F + 3.0F, 4.0F)
+                    Dim bandLeft As Single = Math.Max(plot.Left, groupPx - bandHalfW)
+                    Dim bandRight As Single = Math.Min(plot.Right, groupPx + bandHalfW)
+                    Using hlBrush As New SolidBrush(Color.FromArgb(24, WarnaUtama))
+                        g.FillRectangle(hlBrush, bandLeft, plot.Top, Math.Max(2.0F, bandRight - bandLeft), plot.Height)
+                    End Using
+                End If
+
+                Dim lineSpacing As Single = If(cluster.Count >= 4, 1.8F, 2.0F)
+                Dim halfRibbon As Single = ((cluster.Count - 1) / 2.0F) * lineSpacing
+                Dim ribbonCenterX As Single = Math.Max(plot.Left + 1.0F + halfRibbon, Math.Min(plot.Right - 1.0F - halfRibbon, groupPx))
+                Dim penWidth As Single = If(isGroupHovered, 2.3F, If(cluster.Count >= 4, 1.6F, 1.8F))
+                Dim penAlpha As Integer = If(isGroupHovered, 245, 210)
+
+                For m As Integer = 0 To cluster.Count - 1
+                    Dim entry = cluster(m)
+                    Dim offset As Single = If(cluster.Count = 1, 0.0F, (m - (cluster.Count - 1) / 2.0F) * lineSpacing)
+                    Dim lineX As Single = ribbonCenterX + offset
+
+                    Using pen As New Pen(Color.FromArgb(penAlpha, entry.Color), penWidth)
+                        g.DrawLine(pen, lineX, plot.Top, lineX, plot.Bottom)
+                    End Using
+
+                    Dim tagText As String = NamaSingkatKompetensi(entry.Index)
+                    Dim tagSize As SizeF = g.MeasureString(tagText, tagFont)
+                    Dim boxW As Single = CSng(Math.Ceiling(tagSize.Width)) + 10.0F
+                    Dim boxH As Single = CSng(Math.Ceiling(tagSize.Height)) + 2.0F
+                    Dim tagRect As RectangleF = FindNonOverlappingTagRect(plot, groupPx, boxW, boxH, placedTagRects)
+                    placedTagRects.Add(tagRect)
+
+                    Dim itemKey As String = $"input-tag-{entry.Index}"
+                    Dim tagTooltip As String = BuildInputClusterTooltip(cluster, If(cluster.Count > 1, entry.Index, -1))
+                    tagItems.Add((tagRect, tagText, entry.Color, groupKey, itemKey, tagTooltip))
+                Next
 
                 _hitTargets.Add(New HitTarget With {
-                    .VerticalX = px,
+                    .Key = groupKey,
+                    .VerticalX = groupPx,
                     .VerticalTop = plot.Top,
                     .VerticalBottom = plot.Bottom,
-                    .TooltipText =
-                        $"{inp.Nama} (Rata-rata: {inp.Skor:0.00}){Environment.NewLine}" &
-                        $"μ Kurang = {inp.MuKurang:0.000}  |  μ Cukup = {inp.MuCukup:0.000}  |  μ Baik = {inp.MuBaik:0.000}"
+                    .TooltipText = BuildInputClusterTooltip(cluster)
                 })
             Next
 
             For Each item In tagItems
-                Using bgBrush As New SolidBrush(Color.FromArgb(240, item.Color)),
+                Dim tagHighlighted As Boolean =
+                    String.Equals(_hoverKey, item.ItemKey, StringComparison.Ordinal) OrElse
+                    String.Equals(_hoverKey, item.GroupKey, StringComparison.Ordinal)
+                Using bgBrush As New SolidBrush(Color.FromArgb(If(tagHighlighted, 255, 240), item.Color)),
                       txtBrush As New SolidBrush(Color.White)
                     FillRoundedRect(g, bgBrush, item.Rect, 4.0F)
+                    If tagHighlighted Then
+                        Using hlPen As New Pen(WarnaUtama, 1.5F)
+                            DrawRoundedRect(g, hlPen, item.Rect, 4.0F)
+                        End Using
+                    End If
                     g.DrawString(item.Text, tagFont, txtBrush, item.Rect.Left + 5.0F, item.Rect.Top + 1.0F)
                 End Using
+
+                _hitTargets.Add(New HitTarget With {
+                    .Key = item.ItemKey,
+                    .IsRect = True,
+                    .Priority = 1,
+                    .Bounds = item.Rect,
+                    .TooltipText = item.Tooltip
+                })
             Next
 
             ' Ringkasan 4 kolom di bawah plot atas agar lebar penuh dan rapi
@@ -210,7 +275,7 @@ Public Class FuzzyTsukamotoChartControl
               smallFont As New Font("Segoe UI", 7.8F),
               badgeFont As New Font("Segoe UI Semibold", 8.0F, FontStyle.Bold)
 
-            Dim headerBottom As Single = DrawPanelHeader(g, bounds, "2. Output Monoton & Defuzzifikasi (0 - 100)", titleFont, smallFont)
+            Dim headerBottom As Single = DrawPanelHeader(g, bounds, "2. Output Monoton & Defuzzifikasi (0 - 100)", titleFont, smallFont, showRuleDotLegend:=True)
 
             Dim sampleTickSize As SizeF = g.MeasureString("1,0", axisFont)
             Dim xTickSize As SizeF = g.MeasureString("100", axisFont)
@@ -248,27 +313,36 @@ Public Class FuzzyTsukamotoChartControl
                 Return
             End If
 
-            ' Garis siku tipis solid untuk setiap aturan aktif (tanpa titik-titik)
-            Dim grouped = _detail.AturanAktif _
+            ' Garis siku tipis solid + titik/dot marker visual interaktif untuk setiap aturan aktif
+            Dim aturanAktif = If(_detail.AturanAktif, New List(Of FuzzyAturanAktif)())
+            Dim grouped = aturanAktif _
                 .GroupBy(Function(r) $"{r.Kesimpulan}|{Math.Round(r.Z, 2):0.00}|{Math.Round(r.Alpha, 4):0.0000}") _
                 .ToList()
+
+            Dim ruleMarkers As New List(Of (Key As String, Px As Single, Py As Single, Color As Color, IsHovered As Boolean))()
 
             For Each grp In grouped
                 Dim firstRule = grp.First()
                 Dim col As Color = WarnaByLabel(firstRule.Kesimpulan)
                 Dim px As Single = MapX(firstRule.Z, 0.0, 100.0, plot)
                 Dim py As Single = MapY(firstRule.Alpha, 0.0, 1.0, plot)
+                Dim ruleKey As String = "rule|" & grp.Key
+                Dim isRuleHovered As Boolean = String.Equals(_hoverKey, ruleKey, StringComparison.Ordinal)
 
-                Using pen As New Pen(Color.FromArgb(135, col), 1.3F)
+                Using pen As New Pen(Color.FromArgb(If(isRuleHovered, 225, 135), col), If(isRuleHovered, 2.0F, 1.3F))
                     g.DrawLine(pen, plot.Left, py, px, py)
                     g.DrawLine(pen, px, py, px, plot.Bottom)
                 End Using
 
+                ruleMarkers.Add((ruleKey, px, py, col, isRuleHovered))
+
                 Dim rulesList = grp.Take(4).Select(Function(r) $"R{r.Nomor:00} [{r.KondisiSingkat}]").ToList()
                 Dim extra As String = If(grp.Count() > 4, $" (+{grp.Count() - 4} aturan lain)", "")
                 _hitTargets.Add(New HitTarget With {
+                    .Key = ruleKey,
                     .IsRect = True,
-                    .Bounds = New RectangleF(px - 7.0F, py - 7.0F, 14.0F, 14.0F),
+                    .Priority = 2,
+                    .Bounds = New RectangleF(px - 9.0F, py - 9.0F, 18.0F, 18.0F),
                     .TooltipText =
                         $"Kesimpulan: {Capitalize(firstRule.Kesimpulan)} (α = {firstRule.Alpha:0.0000}, z = {firstRule.Z:0.00}){Environment.NewLine}" &
                         $"Aturan: {String.Join(", ", rulesList)}{extra}"
@@ -278,31 +352,71 @@ Public Class FuzzyTsukamotoChartControl
             ' Garis vertikal tegas hasil Defuzzifikasi Z akhir
             Dim zClamped As Double = Math.Max(0.0, Math.Min(100.0, _detail.NilaiZ))
             Dim zx As Single = MapX(zClamped, 0.0, 100.0, plot)
+            Dim isZHovered As Boolean = String.Equals(_hoverKey, "output-z", StringComparison.Ordinal)
 
-            Using zPen As New Pen(WarnaUtama, 2.5F)
+            Using zPen As New Pen(WarnaUtama, If(isZHovered, 3.0F, 2.5F))
                 g.DrawLine(zPen, zx, plot.Top, zx, plot.Bottom)
             End Using
+
+            ' Gambar titik/dot marker visual aturan aktif di atas garis siku & garis Z agar selalu jelas
+            For Each mk In ruleMarkers
+                If mk.IsHovered Then
+                    Using glowBrush As New SolidBrush(Color.FromArgb(55, mk.Color)),
+                          haloBrush As New SolidBrush(Color.White),
+                          fillBrush As New SolidBrush(mk.Color),
+                          ringPen As New Pen(mk.Color, 1.6F)
+                        g.FillEllipse(glowBrush, mk.Px - 9.0F, mk.Py - 9.0F, 18.0F, 18.0F)
+                        g.FillEllipse(haloBrush, mk.Px - 6.5F, mk.Py - 6.5F, 13.0F, 13.0F)
+                        g.DrawEllipse(ringPen, mk.Px - 6.5F, mk.Py - 6.5F, 13.0F, 13.0F)
+                        g.FillEllipse(fillBrush, mk.Px - 4.6F, mk.Py - 4.6F, 9.2F, 9.2F)
+                    End Using
+                Else
+                    Using haloBrush As New SolidBrush(Color.White),
+                          fillBrush As New SolidBrush(mk.Color),
+                          ringPen As New Pen(Color.FromArgb(165, mk.Color), 1.1F)
+                        g.FillEllipse(haloBrush, mk.Px - 5.5F, mk.Py - 5.5F, 11.0F, 11.0F)
+                        g.DrawEllipse(ringPen, mk.Px - 5.5F, mk.Py - 5.5F, 11.0F, 11.0F)
+                        g.FillEllipse(fillBrush, mk.Px - 3.8F, mk.Py - 3.8F, 7.6F, 7.6F)
+                    End Using
+                End If
+            Next
 
             Dim callout As String = $"Z = {_detail.NilaiZ:0.00} ({_detail.Predikat})"
             Dim calloutSize As SizeF = g.MeasureString(callout, badgeFont)
             Dim boxW As Single = CSng(Math.Ceiling(calloutSize.Width)) + 12.0F
             Dim boxH As Single = CSng(Math.Ceiling(calloutSize.Height)) + 4.0F
-            Dim boxX As Single = Math.Max(plot.Left + 2.0F, Math.Min(plot.Right - boxW - 2.0F, zx - boxW / 2.0F))
-            Dim boxRect As New RectangleF(boxX, plot.Top + 4.0F, boxW, boxH)
+            Dim markerAvoidRects = ruleMarkers.Select(Function(m) New RectangleF(m.Px - 8.5F, m.Py - 8.5F, 17.0F, 17.0F)).ToList()
+            Dim boxRect As RectangleF = FindZCalloutRect(plot, zx, boxW, boxH, markerAvoidRects)
 
             Using boxBrush As New SolidBrush(WarnaUtama),
                   txtBrush As New SolidBrush(Color.White)
                 FillRoundedRect(g, boxBrush, boxRect, 5.0F)
+                If isZHovered Then
+                    Using hlPen As New Pen(Color.FromArgb(114, 142, 109), 1.5F)
+                        DrawRoundedRect(g, hlPen, boxRect, 5.0F)
+                    End Using
+                End If
                 g.DrawString(callout, badgeFont, txtBrush, boxRect.Left + 6.0F, boxRect.Top + 2.0F)
             End Using
 
+            Dim zTooltip As String =
+                $"Hasil Defuzzifikasi Z Akhir = {_detail.NilaiZ:0.00} ({_detail.Predikat}){Environment.NewLine}" &
+                $"Z = Σ(α·z) / Σα = {_detail.TotalAlphaZ:0.00} / {_detail.TotalAlpha:0.0000} ({aturanAktif.Count} aturan aktif)"
+
             _hitTargets.Add(New HitTarget With {
+                .Key = "output-z",
+                .IsRect = True,
+                .Priority = 1,
+                .Bounds = boxRect,
+                .TooltipText = zTooltip
+            })
+
+            _hitTargets.Add(New HitTarget With {
+                .Key = "output-z",
                 .VerticalX = zx,
                 .VerticalTop = plot.Top,
                 .VerticalBottom = plot.Bottom,
-                .TooltipText =
-                    $"Hasil Defuzzifikasi Z Akhir = {_detail.NilaiZ:0.00} ({_detail.Predikat}){Environment.NewLine}" &
-                    $"Z = Σ(α·z) / Σα = {_detail.TotalAlphaZ:0.00} / {_detail.TotalAlpha:0.0000} ({_detail.AturanAktif.Count} aturan aktif)"
+                .TooltipText = zTooltip
             })
 
             ' Ringkasan 2 baris di bawah plot kanan
@@ -312,7 +426,7 @@ Public Class FuzzyTsukamotoChartControl
             Using txtBrush As New SolidBrush(WarnaTeks),
                   mutedBrush As New SolidBrush(WarnaRedup)
                 g.DrawString(
-                    $"Hasil Akhir: Z = {_detail.NilaiZ:0.00} ({_detail.Predikat})  •  {_detail.AturanAktif.Count}/81 aturan aktif",
+                    $"Hasil Akhir: Z = {_detail.NilaiZ:0.00} ({_detail.Predikat})  •  {aturanAktif.Count}/81 aturan aktif",
                     smallFont, txtBrush, bounds.Left + 4.0F, stripTop)
                 g.DrawString(
                     $"Σα = {_detail.TotalAlpha:0.000}  |  Σ(α·z) = {_detail.TotalAlphaZ:0.00}  |  Z = Σ(α·z) / Σα",
@@ -328,47 +442,162 @@ Public Class FuzzyTsukamotoChartControl
         bounds As RectangleF,
         titleText As String,
         titleFont As Font,
-        legendFont As Font
+        legendFont As Font,
+        Optional showRuleDotLegend As Boolean = False
     ) As Single
         Dim titleSize As SizeF = g.MeasureString(titleText, titleFont)
         Using titleBrush As New SolidBrush(WarnaUtama)
             g.DrawString(titleText, titleFont, titleBrush, bounds.Left + 4.0F, bounds.Top + 2.0F)
         End Using
 
-        Dim legendItems As (Text As String, Clr As Color)() = {
-            ("Kurang", WarnaKurang),
-            ("Cukup", WarnaCukup),
-            ("Baik", WarnaBaik)
+        Dim legendItems As New List(Of (Text As String, Clr As Color, IsDot As Boolean)) From {
+            ("Kurang", WarnaKurang, False),
+            ("Cukup", WarnaCukup, False),
+            ("Baik", WarnaBaik, False)
         }
+        If showRuleDotLegend Then
+            legendItems.Add(("Titik aturan aktif", WarnaUtama, True))
+        End If
+
         Dim legendPad As Single = 10.0F
         Dim lineW As Single = 12.0F
+        Dim dotW As Single = 9.0F
         Dim totalLegendW As Single = 0
-        Dim legendSizes(legendItems.Length - 1) As SizeF
-        For i As Integer = 0 To legendItems.Length - 1
+        Dim legendSizes(legendItems.Count - 1) As SizeF
+        For i As Integer = 0 To legendItems.Count - 1
             legendSizes(i) = g.MeasureString(legendItems(i).Text, legendFont)
-            totalLegendW += lineW + 3.0F + legendSizes(i).Width + If(i < legendItems.Length - 1, legendPad, 0)
+            Dim iconW As Single = If(legendItems(i).IsDot, dotW, lineW)
+            totalLegendW += iconW + 4.0F + CSng(Math.Ceiling(legendSizes(i).Width)) + If(i < legendItems.Count - 1, legendPad, 0)
         Next
 
         Dim legendY As Single = bounds.Top + 3.0F
-        Dim legendX As Single = bounds.Right - totalLegendW - 4.0F
+        Dim legendX As Single = bounds.Right - totalLegendW - 16.0F
         If legendX < bounds.Left + titleSize.Width + 10.0F Then
             legendX = bounds.Left + 4.0F
             legendY = bounds.Top + titleSize.Height + 3.0F
         End If
 
         Dim cx As Single = legendX
-        For i As Integer = 0 To legendItems.Length - 1
+        For i As Integer = 0 To legendItems.Count - 1
             Dim item = legendItems(i)
             Dim midY As Single = legendY + (legendSizes(i).Height / 2.0F)
-            Using p As New Pen(item.Clr, 2.2F),
-                  b As New SolidBrush(WarnaTeks)
-                g.DrawLine(p, cx, midY, cx + lineW, midY)
-                g.DrawString(item.Text, legendFont, b, cx + lineW + 3.0F, legendY)
+            Dim iconW As Single = If(item.IsDot, dotW, lineW)
+            Using b As New SolidBrush(WarnaTeks)
+                If item.IsDot Then
+                    Dim dotCx As Single = cx + dotW / 2.0F
+                    Using haloBrush As New SolidBrush(Color.White),
+                          ringPen As New Pen(Color.FromArgb(170, item.Clr), 1.1F),
+                          dotBrush As New SolidBrush(item.Clr)
+                        g.FillEllipse(haloBrush, dotCx - 4.5F, midY - 4.5F, 9.0F, 9.0F)
+                        g.DrawEllipse(ringPen, dotCx - 4.5F, midY - 4.5F, 9.0F, 9.0F)
+                        g.FillEllipse(dotBrush, dotCx - 3.0F, midY - 3.0F, 6.0F, 6.0F)
+                    End Using
+                Else
+                    Using p As New Pen(item.Clr, 2.2F)
+                        g.DrawLine(p, cx, midY, cx + lineW, midY)
+                    End Using
+                End If
+                g.DrawString(item.Text, legendFont, b, cx + iconW + 4.0F, legendY)
             End Using
-            cx += lineW + 3.0F + legendSizes(i).Width + legendPad
+            cx += iconW + 4.0F + CSng(Math.Ceiling(legendSizes(i).Width)) + legendPad
         Next
 
         Return Math.Max(bounds.Top + titleSize.Height + 4.0F, legendY + legendSizes(0).Height + 4.0F)
+    End Function
+
+    Private Shared Function BuildInputClusterTooltip(
+        cluster As List(Of (Index As Integer, Input As FuzzyInputKompetensi, Px As Single, Color As Color)),
+        Optional highlightIndex As Integer = -1
+    ) As String
+        If cluster.Count = 1 Then
+            Dim inp = cluster(0).Input
+            Return $"{inp.Nama} (Rata-rata: {inp.Skor:0.00}){Environment.NewLine}" &
+                   $"μ Kurang = {inp.MuKurang:0.000}  |  μ Cukup = {inp.MuCukup:0.000}  |  μ Baik = {inp.MuBaik:0.000}"
+        End If
+
+        Dim firstScoreText As String = cluster(0).Input.Skor.ToString("0.00")
+        Dim allSameScore As Boolean = cluster.All(Function(c) String.Equals(c.Input.Skor.ToString("0.00"), firstScoreText, StringComparison.Ordinal))
+        Dim lines As New List(Of String)()
+        If allSameScore Then
+            lines.Add($"{cluster.Count} Kompetensi dengan Skor Sama ({firstScoreText}):")
+        Else
+            lines.Add($"{cluster.Count} Kompetensi di Posisi Berdekatan:")
+        End If
+
+        For Each item In cluster
+            Dim inp = item.Input
+            Dim bullet As String = If(item.Index = highlightIndex, "▸ ", "• ")
+            lines.Add($"{bullet}{inp.Nama} (Rata-rata: {inp.Skor:0.00})")
+            lines.Add($"   μ Kurang = {inp.MuKurang:0.000}  |  μ Cukup = {inp.MuCukup:0.000}  |  μ Baik = {inp.MuBaik:0.000}")
+        Next
+
+        Return String.Join(Environment.NewLine, lines)
+    End Function
+
+    Private Shared Function FindNonOverlappingTagRect(
+        plot As RectangleF,
+        centerX As Single,
+        boxW As Single,
+        boxH As Single,
+        placedRects As List(Of RectangleF)
+    ) As RectangleF
+        Dim baseX As Single = Math.Max(plot.Left + 2.0F, Math.Min(plot.Right - boxW - 2.0F, centerX - boxW / 2.0F))
+        Dim maxTagY As Single = Math.Max(plot.Top + 4.0F, plot.Bottom - boxH - 2.0F)
+        Dim candidateXs As Single() = {
+            baseX,
+            Math.Max(plot.Left + 2.0F, Math.Min(plot.Right - boxW - 2.0F, centerX + 6.0F)),
+            Math.Max(plot.Left + 2.0F, Math.Min(plot.Right - boxW - 2.0F, centerX - boxW - 6.0F))
+        }
+
+        For Each cx In candidateXs
+            Dim tagY As Single = plot.Top + 4.0F
+            While tagY <= maxTagY
+                Dim candidate As New RectangleF(cx, tagY, boxW, boxH)
+                Dim padded As New RectangleF(candidate.X - 3.0F, candidate.Y - 2.0F, candidate.Width + 6.0F, candidate.Height + 4.0F)
+                If Not placedRects.Any(Function(r) r.IntersectsWith(padded)) Then
+                    Return candidate
+                End If
+                tagY += boxH + 4.0F
+            End While
+        Next
+
+        Return New RectangleF(baseX, maxTagY, boxW, boxH)
+    End Function
+
+    Private Shared Function FindZCalloutRect(
+        plot As RectangleF,
+        zx As Single,
+        boxW As Single,
+        boxH As Single,
+        avoidRects As List(Of RectangleF)
+    ) As RectangleF
+        Dim topY As Single = plot.Top + 4.0F
+        Dim bottomY As Single = Math.Max(topY, plot.Bottom - boxH - 6.0F)
+        Dim clampX = Function(rawX As Single) Math.Max(plot.Left + 2.0F, Math.Min(plot.Right - boxW - 2.0F, rawX))
+
+        Dim candidates As New List(Of RectangleF) From {
+            New RectangleF(clampX(zx - boxW / 2.0F), topY, boxW, boxH)
+        }
+        If zx - boxW - 10.0F >= plot.Left + 2.0F Then
+            candidates.Add(New RectangleF(zx - boxW - 10.0F, topY, boxW, boxH))
+        End If
+        If zx + 10.0F + boxW <= plot.Right - 2.0F Then
+            candidates.Add(New RectangleF(zx + 10.0F, topY, boxW, boxH))
+        End If
+        If zx - boxW - 10.0F >= plot.Left + 2.0F Then
+            candidates.Add(New RectangleF(zx - boxW - 10.0F, bottomY, boxW, boxH))
+        End If
+        If zx + 10.0F + boxW <= plot.Right - 2.0F Then
+            candidates.Add(New RectangleF(zx + 10.0F, bottomY, boxW, boxH))
+        End If
+
+        For Each cand In candidates
+            If Not avoidRects.Any(Function(r) r.IntersectsWith(cand)) Then
+                Return cand
+            End If
+        Next
+
+        Return candidates(0)
     End Function
 
     Private Sub DrawAxesAndGrid(
@@ -468,16 +697,17 @@ Public Class FuzzyTsukamotoChartControl
             Dim sz As SizeF = g.MeasureString(text, fnt)
             Dim padX As Single = 10
             Dim padY As Single = 7
-            Dim w As Single = sz.Width + padX * 2
-            Dim h As Single = sz.Height + padY * 2
+            Dim w As Single = CSng(Math.Ceiling(sz.Width)) + padX * 2
+            Dim h As Single = CSng(Math.Ceiling(sz.Height)) + padY * 2
 
             Dim x As Single = anchor.X + 12
             If x + w > Width - 6 Then x = anchor.X - w - 12
             If x < 6 Then x = 6
+            If x + w > Width - 6 Then x = Math.Max(6.0F, Width - w - 6.0F)
 
             Dim y As Single = anchor.Y - h - 10
             If y < 6 Then y = anchor.Y + 14
-            If y + h > Height - 6 Then y = Height - h - 6
+            If y + h > Height - 6 Then y = Math.Max(6.0F, Height - h - 6.0F)
 
             Dim rect As New RectangleF(x, y, w, h)
             Using bg As New SolidBrush(Color.FromArgb(245, 30, 59, 51)),
@@ -504,7 +734,8 @@ Public Class FuzzyTsukamotoChartControl
 
     Private Shared Function CreateRoundedPath(rect As RectangleF, radius As Single) As GraphicsPath
         Dim path As New GraphicsPath()
-        Dim d As Single = radius * 2
+        Dim safeRadius As Single = Math.Max(0.5F, Math.Min(radius, Math.Min(rect.Width, rect.Height) / 2.0F))
+        Dim d As Single = safeRadius * 2
         path.AddArc(rect.Left, rect.Top, d, d, 180, 90)
         path.AddArc(rect.Right - d, rect.Top, d, d, 270, 90)
         path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90)
@@ -542,18 +773,27 @@ Public Class FuzzyTsukamotoChartControl
         MyBase.OnMouseMove(e)
 
         Dim best As HitTarget = Nothing
-        Dim bestDist As Single = Single.MaxValue
+        Dim bestRectDistSq As Single = Single.MaxValue
 
+        ' 1. Prioritaskan target kotak/titik (titik aturan aktif, tag kompetensi, badge Z).
+        '    Jika beberapa area berdekatan saling tumpang tindih, pilih prioritas tertinggi / pusat terdekat.
         For Each t In _hitTargets
-            If t.IsRect Then
-                If t.Bounds.Contains(e.X, e.Y) Then
+            If t.IsRect AndAlso t.Bounds.Contains(e.X, e.Y) Then
+                Dim cx As Single = t.Bounds.Left + t.Bounds.Width / 2.0F
+                Dim cy As Single = t.Bounds.Top + t.Bounds.Height / 2.0F
+                Dim dx As Single = e.X - cx
+                Dim dy As Single = e.Y - cy
+                Dim distSq As Single = dx * dx + dy * dy
+                If best Is Nothing OrElse t.Priority > best.Priority OrElse (t.Priority = best.Priority AndAlso distSq < bestRectDistSq) Then
+                    bestRectDistSq = distSq
                     best = t
-                    Exit For
                 End If
             End If
         Next
 
+        ' 2. Jika tidak mengenai kotak/titik, cek garis vertikal (input kompetensi & garis Z)
         If best Is Nothing Then
+            Dim bestDist As Single = Single.MaxValue
             For Each t In _hitTargets
                 If Not t.IsRect AndAlso e.Y >= t.VerticalTop AndAlso e.Y <= t.VerticalBottom Then
                     Dim d As Single = Math.Abs(e.X - t.VerticalX)
@@ -565,17 +805,30 @@ Public Class FuzzyTsukamotoChartControl
             Next
         End If
 
-        Dim changed As Boolean = (best IsNot _hoverTarget) OrElse (best IsNot Nothing AndAlso (Math.Abs(_hoverPoint.X - e.X) > 4 OrElse Math.Abs(_hoverPoint.Y - e.Y) > 4))
-        _hoverTarget = best
-        _hoverPoint = New PointF(e.X, e.Y)
+        Dim newKey As String = If(best IsNot Nothing, If(best.Key, ""), "")
+        Dim keyChanged As Boolean = Not String.Equals(newKey, _hoverKey, StringComparison.Ordinal)
+        Dim tooltipChanged As Boolean = (best Is Nothing) <> (_hoverTarget Is Nothing) OrElse
+                                        (best IsNot Nothing AndAlso _hoverTarget IsNot Nothing AndAlso
+                                         Not String.Equals(best.TooltipText, _hoverTarget.TooltipText, StringComparison.Ordinal))
+        Dim posChanged As Boolean = best IsNot Nothing AndAlso
+                                    (Math.Abs(_hoverPoint.X - e.X) > 4 OrElse Math.Abs(_hoverPoint.Y - e.Y) > 4)
 
-        If changed Then Invalidate()
+        _hoverTarget = best
+        _hoverKey = newKey
+        _hoverPoint = New PointF(e.X, e.Y)
+        Cursor = If(best IsNot Nothing, Cursors.Hand, Cursors.Default)
+
+        If keyChanged OrElse tooltipChanged OrElse posChanged Then
+            Invalidate()
+        End If
     End Sub
 
     Protected Overrides Sub OnMouseLeave(e As EventArgs)
         MyBase.OnMouseLeave(e)
-        If _hoverTarget IsNot Nothing Then
+        Cursor = Cursors.Default
+        If _hoverTarget IsNot Nothing OrElse _hoverKey.Length > 0 Then
             _hoverTarget = Nothing
+            _hoverKey = ""
             Invalidate()
         End If
     End Sub

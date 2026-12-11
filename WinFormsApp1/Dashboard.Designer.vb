@@ -334,33 +334,33 @@ Partial Class Dashboard
         '
         ' colJam
         '
-        colJam.FillWeight = 25.0F
+        colJam.FillWeight = 32.0F
         colJam.HeaderText = "Nama Dosen"
-        colJam.MinimumWidth = 6
+        colJam.MinimumWidth = 150
         colJam.Name = "colJam"
         colJam.ReadOnly = True
         '
         ' colMataKuliah
         '
-        colMataKuliah.FillWeight = 25.0F
+        colMataKuliah.FillWeight = 34.0F
         colMataKuliah.HeaderText = "Mata Kuliah"
-        colMataKuliah.MinimumWidth = 6
+        colMataKuliah.MinimumWidth = 160
         colMataKuliah.Name = "colMataKuliah"
         colMataKuliah.ReadOnly = True
         '
         ' colDosen
         '
-        colDosen.FillWeight = 25.0F
+        colDosen.FillWeight = 18.0F
         colDosen.HeaderText = "Status Evaluasi"
-        colDosen.MinimumWidth = 6
+        colDosen.MinimumWidth = 130
         colDosen.Name = "colDosen"
         colDosen.ReadOnly = True
         '
         ' colRuangan
         '
-        colRuangan.FillWeight = 25.0F
+        colRuangan.FillWeight = 16.0F
         colRuangan.HeaderText = "Aksi"
-        colRuangan.MinimumWidth = 6
+        colRuangan.MinimumWidth = 132
         colRuangan.Name = "colRuangan"
         colRuangan.ReadOnly = True
         '

@@ -1,4 +1,4 @@
-﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()>
+<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()>
 Partial Class dashboard_dosen
     Inherits System.Windows.Forms.Form
 
@@ -498,6 +498,7 @@ Partial Class dashboard_dosen
         lblFeedbackTitle.Size = New Size(415, 25)
         lblFeedbackTitle.TabIndex = 0
         lblFeedbackTitle.Text = "Rincian Respon Pengisian & Masukan Mahasiswa"
+        lblFeedbackTitle.UseMnemonic = False
         ' 
         ' pnlSpacerChart
         ' 
@@ -532,6 +533,7 @@ Partial Class dashboard_dosen
         lblFuzzyTitle.Size = New Size(445, 25)
         lblFuzzyTitle.TabIndex = 0
         lblFuzzyTitle.Text = "Grafik Fuzzy Tsukamoto (Fuzzifikasi Input & Output)"
+        lblFuzzyTitle.UseMnemonic = False
         ' 
         ' lblFuzzySub
         ' 
@@ -1071,12 +1073,12 @@ Partial Class dashboard_dosen
         ' 
         ' colMkStatus
         ' 
-        colMkStatus.FillWeight = 115.0F
+        colMkStatus.FillWeight = 155.0F
         colMkStatus.HeaderText = "Status Evaluasi"
-        colMkStatus.MinimumWidth = 110
+        colMkStatus.MinimumWidth = 155
         colMkStatus.Name = "colMkStatus"
         colMkStatus.ReadOnly = True
-        colMkStatus.Width = 125
+        colMkStatus.Width = 160
         ' 
         ' colMkRincian
         ' 

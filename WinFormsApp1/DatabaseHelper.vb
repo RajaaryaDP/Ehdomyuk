@@ -2,6 +2,7 @@ Imports System.Diagnostics
 Imports System.Globalization
 Imports System.IO
 Imports System.Text.Json
+Imports System.Text.RegularExpressions
 Imports MySql.Data.MySqlClient
 
 Public Module DatabaseHelper
@@ -19,7 +20,12 @@ Public Module DatabaseHelper
     Private ReadOnly Property ConnectionString As String
         Get
             If String.IsNullOrEmpty(resolvedConnectionString) Then
-                resolvedConnectionString = ResolveConnectionString()
+                Dim resolved As String = ResolveConnectionString()
+                If Not String.IsNullOrEmpty(resolved) Then
+                    resolvedConnectionString = resolved
+                Else
+                    Return BaseConnectionString & "Pwd=;Connection Timeout=3;"
+                End If
             End If
             Return resolvedConnectionString
         End Get
@@ -78,7 +84,7 @@ Public Module DatabaseHelper
             End Try
         Next
 
-        Return BaseConnectionString & "Pwd=;"
+        Return Nothing
     End Function
 
     Public Const RoleAdmin As String = "admin"
@@ -349,7 +355,11 @@ Public Module DatabaseHelper
             EnsureMahasiswaAccount(connection, "2507411026", "Deni Dwi Prasetya", "12345", "TI 3C")
             EnsureMahasiswaAccount(connection, "2507411023", "Faadhila Ravid Baladewa", "12345", "TI 3C")
             EnsureMahasiswaAccount(connection, "2507411029", "Raja Arya Darma Putra", "12345", "TI 3C")
-            EnsureMahasiswaKelasLainAccounts(connection)
+
+            Try
+                EnsureMahasiswaKelasLainAccounts(connection)
+            Catch
+            End Try
 
             Using cmd As New MySqlCommand(
                 "UPDATE users SET kelas = 'TI 3C' WHERE role = 'mahasiswa' AND (kelas IS NULL OR TRIM(kelas) = '')",
@@ -544,6 +554,15 @@ Public Module DatabaseHelper
         End Using
 
         If exists = 0 Then
+            If role = RoleAdmin Then
+                Using adminCntCmd As New MySqlCommand(
+                    "SELECT COUNT(*) FROM users WHERE LOWER(TRIM(role)) = 'admin'", connection)
+                    If Convert.ToInt32(adminCntCmd.ExecuteScalar()) > 0 Then
+                        Return
+                    End If
+                End Using
+            End If
+
             Using insertCmd As New MySqlCommand(
                 "INSERT INTO users (username, nama, password, role) VALUES (@u, @n, @p, @r)", connection)
                 insertCmd.Parameters.AddWithValue("@u", username)
@@ -697,11 +716,10 @@ Public Module DatabaseHelper
 
         Const sql As String =
             "INSERT INTO users (username, nama, password, role, kelas, dosen_id) " &
-            "SELECT k.uname, k.nama_mhs, '12345', 'mahasiswa', k.kelas, NULL " &
+            "SELECT CONCAT('mahasiswa', k.slug), CONCAT('mahasiswa ', LOWER(k.kelas)), '12345', 'mahasiswa', k.kelas, NULL " &
             "FROM (" &
             "  SELECT " &
-            "    CONCAT('mahasiswa', LOWER(REPLACE(TRIM(mk.kelas), ' ', ''))) AS uname, " &
-            "    CONCAT('mahasiswa ', LOWER(TRIM(mk.kelas))) AS nama_mhs, " &
+            "    LOWER(REPLACE(TRIM(mk.kelas), ' ', '')) AS slug, " &
             "    MIN(TRIM(mk.kelas)) AS kelas " &
             "  FROM mata_kuliah mk " &
             "  WHERE mk.kelas IS NOT NULL " &
@@ -710,7 +728,7 @@ Public Module DatabaseHelper
             "  GROUP BY LOWER(REPLACE(TRIM(mk.kelas), ' ', ''))" &
             ") AS k " &
             "WHERE NOT EXISTS (" &
-            "  SELECT 1 FROM users u WHERE LOWER(TRIM(u.username)) = LOWER(TRIM(k.uname))" &
+            "  SELECT 1 FROM users u WHERE LOWER(TRIM(u.username)) = LOWER(CONCAT('mahasiswa', k.slug))" &
             ")"
 
         Using cmd As New MySqlCommand(sql, connection)
@@ -1136,6 +1154,10 @@ Public Module DatabaseHelper
 
         For Each grp In semuaDosen.GroupBy(Function(d) d.Nama.ToLowerInvariant())
             If grp.Count() <= 1 Then Continue For
+            ' Jika ada lebih dari satu NIP berbeda yang terisi pada nama sama, biarkan terpisah sebagai dosen berbeda.
+            If grp.Select(Function(d) d.Nidn).Where(Function(n) n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1 Then
+                Continue For
+            End If
 
             Dim keep = grp.OrderByDescending(Function(d) If(d.Nidn.Length > 0, 1, 0)).ThenBy(Function(d) d.Id).First()
             Dim bestNidn As String = grp.Select(Function(d) d.Nidn).FirstOrDefault(Function(n) Not String.IsNullOrEmpty(n))
@@ -1499,19 +1521,6 @@ Public Module DatabaseHelper
         Catch ex As MySqlException
         End Try
 
-        ' Built-in admin credentials always work even before SQL migration is run.
-        If String.Equals(username, "admin", StringComparison.OrdinalIgnoreCase) AndAlso
-           password = "admin123" Then
-            Try
-                Using conn As New MySqlConnection(ConnectionString)
-                    conn.Open()
-                    EnsureSchema(conn)
-                End Using
-            Catch
-            End Try
-            Return RoleAdmin
-        End If
-
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
             EnsureSchema(connection)
@@ -1567,6 +1576,8 @@ Public Module DatabaseHelper
 
         If sqlEx IsNot Nothing Then
             Select Case sqlEx.Number
+                Case 0, 1042, 2002, 2003, 2006, 2013
+                    Return "Database tidak bisa dihubungi. Pastikan MySQL di Laragon sudah berjalan, lalu coba lagi."
                 Case 1054, 1146
                     Return "Struktur database belum diperbarui. Jalankan database\winforms_login.sql, lalu coba lagi."
                 Case 1049
@@ -1578,6 +1589,10 @@ Public Module DatabaseHelper
                 Case 1062
                     Return "Data dengan identitas tersebut (NIM/NIP/Username) sudah ada di database (duplikat)."
                 Case Else
+                    If sqlEx.Message IsNot Nothing AndAlso
+                       sqlEx.Message.IndexOf("Unable to connect", StringComparison.OrdinalIgnoreCase) >= 0 Then
+                        Return "Database tidak bisa dihubungi. Pastikan MySQL di Laragon sudah berjalan, lalu coba lagi."
+                    End If
                     Return $"Kesalahan database (kode {sqlEx.Number}): {sqlEx.Message}"
             End Select
         End If
@@ -1700,6 +1715,493 @@ Public Module DatabaseHelper
         Return ringkasan
     End Function
 
+    ' ---------- Admin: rekap skor dosen ----------
+
+    Public Function GetRekapSkorDosen(
+        Optional periode As String = PeriodeGanjilDefault,
+        Optional prodiFilter As String = Nothing
+    ) As List(Of RekapSkorDosenItem)
+
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
+        Dim cleanProdi As String = If(prodiFilter, "").Trim()
+        If String.Equals(cleanProdi, "Semua Prodi", StringComparison.OrdinalIgnoreCase) Then
+            cleanProdi = ""
+        End If
+
+        Const mhsPerKelasQuery As String =
+            "SELECT COALESCE(NULLIF(TRIM(kelas), ''), 'TI 3C') AS kelas, COUNT(*) AS jumlah " &
+            "FROM users WHERE role = 'mahasiswa' " &
+            "GROUP BY COALESCE(NULLIF(TRIM(kelas), ''), 'TI 3C')"
+
+        Const mkPerDosenQuery As String =
+            "SELECT " &
+            "  d.id AS dosen_id, " &
+            "  d.nama AS dosen_nama, " &
+            "  COALESCE(d.nidn, '') AS dosen_nidn, " &
+            "  COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
+            "  COALESCE(NULLIF(TRIM(mk.prodi), ''), SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI'), ' ', 1), '-', 1)) AS prodi " &
+            "FROM mata_kuliah mk " &
+            "JOIN dosen d ON d.id = mk.dosen_id " &
+            "WHERE COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
+            "  AND (@prodi = '' OR UPPER(COALESCE(NULLIF(TRIM(mk.prodi), ''), SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI'), ' ', 1), '-', 1))) = UPPER(@prodi)) " &
+            "ORDER BY d.nama, mk.kelas, mk.nama"
+
+        Const skorPerDosenQuery As String =
+            "SELECT " &
+            "  mk.dosen_id, " &
+            "  COUNT(p.id) AS sudah, " &
+            "  COALESCE(AVG(p.nilai_rata_rata), 0) AS avg_total, " &
+            "  COALESCE(AVG(p.skor_pedagogik), 0) AS avg_ped, " &
+            "  COALESCE(AVG(p.skor_profesional), 0) AS avg_prof, " &
+            "  COALESCE(AVG(p.skor_kepribadian), 0) AS avg_kep, " &
+            "  COALESCE(AVG(p.skor_sosial), 0) AS avg_sos " &
+            "FROM edom_pengisian p " &
+            "JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
+            "WHERE COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
+            "  AND (@prodi = '' OR UPPER(COALESCE(NULLIF(TRIM(mk.prodi), ''), SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI'), ' ', 1), '-', 1))) = UPPER(@prodi)) " &
+            "GROUP BY mk.dosen_id"
+
+        Dim byDosen As New Dictionary(Of Integer, RekapSkorDosenItem)
+        Dim prodiPerDosen As New Dictionary(Of Integer, HashSet(Of String))
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            Dim mhsPerKelas As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+            Try
+                Using cmd As New MySqlCommand(mhsPerKelasQuery, connection)
+                    Using reader As MySqlDataReader = cmd.ExecuteReader()
+                        While reader.Read()
+                            mhsPerKelas(reader.GetString("kelas")) = Convert.ToInt32(reader("jumlah"))
+                        End While
+                    End Using
+                End Using
+            Catch
+            End Try
+
+            Using cmd As New MySqlCommand(mkPerDosenQuery, connection)
+                cmd.Parameters.AddWithValue("@periode", cleanPeriode)
+                cmd.Parameters.AddWithValue("@prodi", cleanProdi)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    While reader.Read()
+                        Dim dosenId As Integer = reader.GetInt32("dosen_id")
+                        Dim kelas As String = reader.GetString("kelas")
+                        Dim prodi As String = reader.GetString("prodi").Trim().ToUpperInvariant()
+
+                        Dim item As RekapSkorDosenItem = Nothing
+                        If Not byDosen.TryGetValue(dosenId, item) Then
+                            item = New RekapSkorDosenItem With {
+                                .DosenId = dosenId,
+                                .DosenNama = reader.GetString("dosen_nama"),
+                                .DosenNidn = reader.GetString("dosen_nidn")
+                            }
+                            byDosen(dosenId) = item
+                            prodiPerDosen(dosenId) = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+                        End If
+
+                        item.JumlahKelas += 1
+                        If mhsPerKelas.ContainsKey(kelas) Then
+                            item.TotalMahasiswa += mhsPerKelas(kelas)
+                        End If
+                        If Not String.IsNullOrWhiteSpace(prodi) Then
+                            prodiPerDosen(dosenId).Add(prodi)
+                        End If
+                    End While
+                End Using
+            End Using
+
+            If byDosen.Count > 0 Then
+                Using cmd As New MySqlCommand(skorPerDosenQuery, connection)
+                    cmd.Parameters.AddWithValue("@periode", cleanPeriode)
+                    cmd.Parameters.AddWithValue("@prodi", cleanProdi)
+                    Using reader As MySqlDataReader = cmd.ExecuteReader()
+                        While reader.Read()
+                            Dim dosenId As Integer = reader.GetInt32("dosen_id")
+                            Dim item As RekapSkorDosenItem = Nothing
+                            If Not byDosen.TryGetValue(dosenId, item) Then Continue While
+
+                            item.SudahMengisi = Convert.ToInt32(reader("sudah"))
+                            item.RataRataSkor = Math.Round(Convert.ToDouble(reader("avg_total")), 4)
+                            item.SkorPedagogik = Math.Round(Convert.ToDouble(reader("avg_ped")), 4)
+                            item.SkorProfesional = Math.Round(Convert.ToDouble(reader("avg_prof")), 4)
+                            item.SkorKepribadian = Math.Round(Convert.ToDouble(reader("avg_kep")), 4)
+                            item.SkorSosial = Math.Round(Convert.ToDouble(reader("avg_sos")), 4)
+                        End While
+                    End Using
+                End Using
+            End If
+        End Using
+
+        For Each kv In byDosen
+            Dim item As RekapSkorDosenItem = kv.Value
+            item.ProdiList = String.Join(
+                ", ",
+                prodiPerDosen(kv.Key).OrderBy(Function(p) p, StringComparer.OrdinalIgnoreCase))
+
+            If item.SudahMengisi > 0 AndAlso item.RataRataSkor > 0 Then
+                Dim ped As Double = If(item.SkorPedagogik > 0, item.SkorPedagogik, item.RataRataSkor)
+                Dim prof As Double = If(item.SkorProfesional > 0, item.SkorProfesional, item.RataRataSkor)
+                Dim kep As Double = If(item.SkorKepribadian > 0, item.SkorKepribadian, item.RataRataSkor)
+                Dim sos As Double = If(item.SkorSosial > 0, item.SkorSosial, item.RataRataSkor)
+                Dim fuzzy As FuzzyTsukamotoDetail = EvaluasiFuzzyTsukamoto(ped, prof, kep, sos)
+                If fuzzy.HasData Then
+                    item.NilaiFuzzy = fuzzy.NilaiZ
+                    item.PredikatFuzzy = fuzzy.Predikat
+                Else
+                    item.NilaiFuzzy = 0
+                    item.PredikatFuzzy = "Belum Ada Nilai"
+                End If
+            Else
+                item.NilaiFuzzy = 0
+                item.PredikatFuzzy = "Belum Ada Nilai"
+            End If
+        Next
+
+        Return byDosen.Values _
+            .OrderBy(Function(r) If(r.SudahMengisi > 0 AndAlso r.NilaiFuzzy > 0, 0, 1)) _
+            .ThenByDescending(Function(r) r.NilaiFuzzy) _
+            .ThenByDescending(Function(r) r.SudahMengisi) _
+            .ThenBy(Function(r) r.DosenNama, StringComparer.OrdinalIgnoreCase) _
+            .ToList()
+    End Function
+
+    ' ---------- Admin: kelola akun ----------
+
+    Public Function GetSemuaAkun() As List(Of AkunAdminItem)
+        Const query As String =
+            "SELECT " &
+            "  u.id, " &
+            "  u.username, " &
+            "  COALESCE(NULLIF(TRIM(u.nama), ''), '') AS nama, " &
+            "  COALESCE(NULLIF(TRIM(u.role), ''), 'mahasiswa') AS role, " &
+            "  COALESCE(NULLIF(TRIM(u.kelas), ''), '') AS kelas, " &
+            "  u.dosen_id, " &
+            "  COALESCE(d.nama, '') AS dosen_nama " &
+            "FROM users u " &
+            "LEFT JOIN dosen d ON d.id = u.dosen_id " &
+            "ORDER BY " &
+            "  CASE LOWER(COALESCE(NULLIF(TRIM(u.role), ''), 'mahasiswa')) " &
+            "    WHEN 'admin' THEN 0 " &
+            "    WHEN 'dosen' THEN 1 " &
+            "    ELSE 2 " &
+            "  END, " &
+            "  COALESCE(NULLIF(TRIM(u.kelas), ''), ''), " &
+            "  u.username"
+
+        Dim items As New List(Of AkunAdminItem)
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            Using cmd As New MySqlCommand(query, connection)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    Dim ordDosenId As Integer = reader.GetOrdinal("dosen_id")
+                    While reader.Read()
+                        Dim dosenIdVal As Integer? = Nothing
+                        If Not reader.IsDBNull(ordDosenId) Then
+                            dosenIdVal = Convert.ToInt32(reader(ordDosenId))
+                        End If
+
+                        items.Add(New AkunAdminItem With {
+                            .Id = Convert.ToInt32(reader("id")),
+                            .Username = reader.GetString("username").Trim(),
+                            .Nama = reader.GetString("nama"),
+                            .Role = reader.GetString("role").Trim().ToLowerInvariant(),
+                            .Kelas = reader.GetString("kelas"),
+                            .DosenId = dosenIdVal,
+                            .DosenNama = reader.GetString("dosen_nama")
+                        })
+                    End While
+                End Using
+            End Using
+        End Using
+
+        Return items
+    End Function
+
+    Public Sub AddAkun(
+        username As String,
+        nama As String,
+        password As String,
+        role As String,
+        kelas As String,
+        dosenId As Integer?
+    )
+        Dim validated = ValidasiAkunInput(username, nama, password, requirePassword:=True, role, kelas, dosenId)
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            Using tx As MySqlTransaction = connection.BeginTransaction()
+                Try
+                    CekUsernameDuplikat(connection, tx, validated.Username, Nothing)
+                    If validated.DosenId.HasValue Then
+                        CekDosenAda(connection, tx, validated.DosenId.Value)
+                    End If
+
+                    Using cmd As New MySqlCommand(
+                        "INSERT INTO users (username, nama, password, role, kelas, dosen_id) " &
+                        "VALUES (@u, @nama, @pwd, @role, @kelas, @dosenId)",
+                        connection, tx)
+                        cmd.Parameters.AddWithValue("@u", validated.Username)
+                        cmd.Parameters.AddWithValue("@nama", validated.Nama)
+                        cmd.Parameters.AddWithValue("@pwd", validated.Password)
+                        cmd.Parameters.AddWithValue("@role", validated.Role)
+                        cmd.Parameters.AddWithValue("@kelas", If(validated.Kelas Is Nothing, CObj(DBNull.Value), validated.Kelas))
+                        cmd.Parameters.AddWithValue("@dosenId", If(validated.DosenId.HasValue, CObj(validated.DosenId.Value), DBNull.Value))
+                        cmd.ExecuteNonQuery()
+                    End Using
+
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Sub
+
+    Public Sub UpdateAkun(
+        id As Integer,
+        username As String,
+        nama As String,
+        newPassword As String,
+        role As String,
+        kelas As String,
+        dosenId As Integer?,
+        currentAdminUsername As String
+    )
+        Dim validated = ValidasiAkunInput(username, nama, newPassword, requirePassword:=False, role, kelas, dosenId)
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            Using tx As MySqlTransaction = connection.BeginTransaction()
+                Try
+                    Dim existing = AmbilAkun(connection, tx, id)
+                    CekUsernameDuplikat(connection, tx, validated.Username, id)
+
+                    Dim cleanCurrentAdmin As String = If(currentAdminUsername, "").Trim()
+                    Dim isSelf As Boolean = cleanCurrentAdmin.Length > 0 AndAlso
+                        String.Equals(existing.Username, cleanCurrentAdmin, StringComparison.OrdinalIgnoreCase)
+
+                    If isSelf AndAlso validated.Role <> RoleAdmin Then
+                        Throw New InvalidOperationException(
+                            "Role akun admin yang sedang login tidak dapat diubah menjadi role lain.")
+                    End If
+
+                    If existing.Role = RoleAdmin AndAlso validated.Role <> RoleAdmin Then
+                        CekMasihAdaAdminLain(connection, tx, id)
+                    End If
+
+                    If validated.DosenId.HasValue Then
+                        CekDosenAda(connection, tx, validated.DosenId.Value)
+                    End If
+
+                    Dim updatePassword As Boolean = Not String.IsNullOrEmpty(validated.Password)
+                    Dim sql As String =
+                        If(updatePassword,
+                           "UPDATE users SET username = @u, nama = @nama, password = @pwd, role = @role, kelas = @kelas, dosen_id = @dosenId WHERE id = @id",
+                           "UPDATE users SET username = @u, nama = @nama, role = @role, kelas = @kelas, dosen_id = @dosenId WHERE id = @id")
+
+                    Using cmd As New MySqlCommand(sql, connection, tx)
+                        cmd.Parameters.AddWithValue("@u", validated.Username)
+                        cmd.Parameters.AddWithValue("@nama", validated.Nama)
+                        If updatePassword Then
+                            cmd.Parameters.AddWithValue("@pwd", validated.Password)
+                        End If
+                        cmd.Parameters.AddWithValue("@role", validated.Role)
+                        cmd.Parameters.AddWithValue("@kelas", If(validated.Kelas Is Nothing, CObj(DBNull.Value), validated.Kelas))
+                        cmd.Parameters.AddWithValue("@dosenId", If(validated.DosenId.HasValue, CObj(validated.DosenId.Value), DBNull.Value))
+                        cmd.Parameters.AddWithValue("@id", id)
+                        cmd.ExecuteNonQuery()
+                    End Using
+
+                    ' Jika username mahasiswa diubah, sinkronkan riwayat pengisian EDOM miliknya agar tidak yatim.
+                    If existing.Role = RoleMahasiswa AndAlso
+                       Not String.Equals(existing.Username, validated.Username, StringComparison.Ordinal) Then
+                        Using cmdSync As New MySqlCommand(
+                            "UPDATE edom_pengisian SET username = @newU WHERE LOWER(TRIM(username)) = LOWER(@oldU)",
+                            connection, tx)
+                            cmdSync.Parameters.AddWithValue("@newU", validated.Username)
+                            cmdSync.Parameters.AddWithValue("@oldU", existing.Username)
+                            cmdSync.ExecuteNonQuery()
+                        End Using
+                    End If
+
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Sub
+
+    Public Sub DeleteAkun(id As Integer, currentAdminUsername As String)
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            Using tx As MySqlTransaction = connection.BeginTransaction()
+                Try
+                    Dim existing = AmbilAkun(connection, tx, id)
+                    Dim cleanCurrentAdmin As String = If(currentAdminUsername, "").Trim()
+
+                    If cleanCurrentAdmin.Length > 0 AndAlso
+                       String.Equals(existing.Username, cleanCurrentAdmin, StringComparison.OrdinalIgnoreCase) Then
+                        Throw New InvalidOperationException(
+                            "Akun admin yang sedang login tidak dapat dihapus.")
+                    End If
+
+                    If existing.Role = RoleAdmin Then
+                        CekMasihAdaAdminLain(connection, tx, id)
+                    End If
+
+                    If existing.Role = RoleMahasiswa Then
+                        Using cmdDelJ As New MySqlCommand(
+                            "DELETE j FROM edom_jawaban j " &
+                            "JOIN edom_pengisian p ON p.id = j.pengisian_id " &
+                            "WHERE LOWER(TRIM(p.username)) = LOWER(@u)",
+                            connection, tx)
+                            cmdDelJ.Parameters.AddWithValue("@u", existing.Username)
+                            cmdDelJ.ExecuteNonQuery()
+                        End Using
+
+                        Using cmdDelP As New MySqlCommand(
+                            "DELETE FROM edom_pengisian WHERE LOWER(TRIM(username)) = LOWER(@u)",
+                            connection, tx)
+                            cmdDelP.Parameters.AddWithValue("@u", existing.Username)
+                            cmdDelP.ExecuteNonQuery()
+                        End Using
+                    End If
+
+                    Using cmdDelUser As New MySqlCommand("DELETE FROM users WHERE id = @id", connection, tx)
+                        cmdDelUser.Parameters.AddWithValue("@id", id)
+                        cmdDelUser.ExecuteNonQuery()
+                    End Using
+
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Sub
+
+    Private Function ValidasiAkunInput(
+        username As String,
+        nama As String,
+        password As String,
+        requirePassword As Boolean,
+        role As String,
+        kelas As String,
+        dosenId As Integer?
+    ) As (Username As String, Nama As String, Password As String, Role As String, Kelas As String, DosenId As Integer?)
+
+        Dim cleanUsername As String = If(username, "").Trim()
+        If cleanUsername.Length = 0 Then
+            Throw New ArgumentException("Username (NIM / NIP / ID) belum diisi.")
+        End If
+        If cleanUsername.Length > 50 Then
+            Throw New ArgumentException($"Username maksimal 50 karakter (sekarang {cleanUsername.Length}).")
+        End If
+        If cleanUsername.Any(Function(c) Char.IsWhiteSpace(c)) Then
+            Throw New ArgumentException("Username tidak boleh mengandung spasi.")
+        End If
+
+        Dim cleanNama As String = If(nama, "").Trim()
+        If cleanNama.Length = 0 Then
+            Throw New ArgumentException("Nama lengkap belum diisi.")
+        End If
+        If cleanNama.Length > 100 Then
+            Throw New ArgumentException($"Nama lengkap maksimal 100 karakter (sekarang {cleanNama.Length}).")
+        End If
+
+        Dim rawPassword As String = If(password, "")
+        If requirePassword AndAlso String.IsNullOrWhiteSpace(rawPassword) Then
+            Throw New ArgumentException("Password belum diisi.")
+        End If
+        If Not requirePassword AndAlso rawPassword.Length > 0 AndAlso String.IsNullOrWhiteSpace(rawPassword) Then
+            Throw New ArgumentException("Password baru tidak boleh hanya berisi spasi.")
+        End If
+        If rawPassword.Length > 255 Then
+            Throw New ArgumentException("Password maksimal 255 karakter.")
+        End If
+
+        Dim cleanRole As String = If(role, "").Trim().ToLowerInvariant()
+        If cleanRole <> RoleAdmin AndAlso cleanRole <> RoleDosen AndAlso cleanRole <> RoleMahasiswa Then
+            Throw New ArgumentException("Pilih role akun yang valid (admin, dosen, atau mahasiswa).")
+        End If
+
+        Dim finalKelas As String = Nothing
+        Dim finalDosenId As Integer? = Nothing
+
+        If cleanRole = RoleMahasiswa Then
+            finalKelas = NormalisasiDanValidasiKelas(kelas).Kelas
+        ElseIf cleanRole = RoleDosen Then
+            If Not dosenId.HasValue OrElse dosenId.Value <= 0 Then
+                Throw New ArgumentException("Pilih data dosen yang ditautkan untuk akun dosen ini.")
+            End If
+            finalDosenId = dosenId.Value
+        End If
+
+        Return (cleanUsername, cleanNama, rawPassword, cleanRole, finalKelas, finalDosenId)
+    End Function
+
+    Private Function AmbilAkun(connection As MySqlConnection, tx As MySqlTransaction, id As Integer) _
+        As (Username As String, Role As String)
+
+        Using cmd As New MySqlCommand(
+            "SELECT username, COALESCE(NULLIF(TRIM(role), ''), 'mahasiswa') AS role FROM users WHERE id = @id",
+            connection, tx)
+            cmd.Parameters.AddWithValue("@id", id)
+            Using reader As MySqlDataReader = cmd.ExecuteReader()
+                If Not reader.Read() Then
+                    Throw New InvalidOperationException("Akun ini sudah tidak ada di database. Muat ulang halaman.")
+                End If
+                Return (reader.GetString("username").Trim(), reader.GetString("role").Trim().ToLowerInvariant())
+            End Using
+        End Using
+    End Function
+
+    Private Sub CekUsernameDuplikat(connection As MySqlConnection, tx As MySqlTransaction, username As String, kecualiId As Integer?)
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM users WHERE LOWER(TRIM(username)) = LOWER(@u) AND id <> @id",
+            connection, tx)
+            cmd.Parameters.AddWithValue("@u", username)
+            cmd.Parameters.AddWithValue("@id", If(kecualiId, 0))
+            If Convert.ToInt32(cmd.ExecuteScalar()) > 0 Then
+                Throw New ArgumentException($"Username '{username}' sudah dipakai oleh akun lain.")
+            End If
+        End Using
+    End Sub
+
+    Private Sub CekDosenAda(connection As MySqlConnection, tx As MySqlTransaction, dosenId As Integer)
+        Using cmd As New MySqlCommand("SELECT COUNT(*) FROM dosen WHERE id = @id", connection, tx)
+            cmd.Parameters.AddWithValue("@id", dosenId)
+            If Convert.ToInt32(cmd.ExecuteScalar()) = 0 Then
+                Throw New ArgumentException("Data dosen yang dipilih tidak ditemukan di database. Muat ulang halaman.")
+            End If
+        End Using
+    End Sub
+
+    Private Sub CekMasihAdaAdminLain(connection As MySqlConnection, tx As MySqlTransaction, kecualiId As Integer)
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM users WHERE LOWER(TRIM(role)) = 'admin' AND id <> @id",
+            connection, tx)
+            cmd.Parameters.AddWithValue("@id", kecualiId)
+            If Convert.ToInt32(cmd.ExecuteScalar()) = 0 Then
+                Throw New InvalidOperationException("Minimal harus tersisa 1 akun admin di sistem.")
+            End If
+        End Using
+    End Sub
+
     ' ---------- Admin: dosen ----------
 
     Public Function GetDosen() As List(Of DosenItem)
@@ -1727,19 +2229,73 @@ Public Module DatabaseHelper
         Return items
     End Function
 
+    Private Sub CekDosenDuplikat(connection As MySqlConnection, nama As String, nidn As String, kecualiId As Integer?)
+        Dim cleanNama As String = If(nama, "").Trim()
+        Dim cleanNidn As String = If(nidn, "").Trim()
+
+        If cleanNama.Length = 0 Then
+            Throw New ArgumentException("Nama dosen belum diisi.")
+        End If
+
+        If cleanNidn.Length > 0 Then
+            Using cmd As New MySqlCommand(
+                "SELECT COUNT(*) FROM dosen WHERE TRIM(COALESCE(nidn, '')) = @nidn AND id <> @id",
+                connection)
+                cmd.Parameters.AddWithValue("@nidn", cleanNidn)
+                cmd.Parameters.AddWithValue("@id", If(kecualiId, 0))
+                If Convert.ToInt32(cmd.ExecuteScalar()) > 0 Then
+                    Throw New ArgumentException($"NIP '{cleanNidn}' sudah dipakai dosen lain.")
+                End If
+            End Using
+        Else
+            Using cmd As New MySqlCommand(
+                "SELECT COUNT(*) FROM dosen WHERE LOWER(TRIM(nama)) = LOWER(@nama) AND id <> @id",
+                connection)
+                cmd.Parameters.AddWithValue("@nama", cleanNama)
+                cmd.Parameters.AddWithValue("@id", If(kecualiId, 0))
+                If Convert.ToInt32(cmd.ExecuteScalar()) > 0 Then
+                    Throw New ArgumentException(
+                        $"Dosen dengan nama '{cleanNama}' sudah ada. Isi NIP yang berbeda jika ini dosen lain.")
+                End If
+            End Using
+        End If
+    End Sub
+
     Public Sub AddDosen(nama As String, nidn As String)
-        Execute(
-            "INSERT INTO dosen (nama, nidn) VALUES (@nama, @nidn)",
-            ("@nama", nama),
-            ("@nidn", NullIfEmpty(nidn)))
+        Dim cleanNama As String = If(nama, "").Trim()
+        Dim cleanNidn As String = If(nidn, "").Trim()
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            CekDosenDuplikat(connection, cleanNama, cleanNidn, Nothing)
+
+            Using cmd As New MySqlCommand("INSERT INTO dosen (nama, nidn) VALUES (@nama, @nidn)", connection)
+                cmd.Parameters.AddWithValue("@nama", cleanNama)
+                cmd.Parameters.AddWithValue("@nidn", NullIfEmpty(cleanNidn))
+                cmd.ExecuteNonQuery()
+            End Using
+        End Using
     End Sub
 
     Public Sub UpdateDosen(id As Integer, nama As String, nidn As String)
-        Execute(
-            "UPDATE dosen SET nama = @nama, nidn = @nidn WHERE id = @id",
-            ("@nama", nama),
-            ("@nidn", NullIfEmpty(nidn)),
-            ("@id", id))
+        Dim cleanNama As String = If(nama, "").Trim()
+        Dim cleanNidn As String = If(nidn, "").Trim()
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            CekDosenDuplikat(connection, cleanNama, cleanNidn, id)
+
+            Using cmd As New MySqlCommand("UPDATE dosen SET nama = @nama, nidn = @nidn WHERE id = @id", connection)
+                cmd.Parameters.AddWithValue("@nama", cleanNama)
+                cmd.Parameters.AddWithValue("@nidn", NullIfEmpty(cleanNidn))
+                cmd.Parameters.AddWithValue("@id", id)
+                cmd.ExecuteNonQuery()
+            End Using
+        End Using
     End Sub
 
     Public Sub DeleteDosen(id As Integer)
@@ -1854,8 +2410,11 @@ Public Module DatabaseHelper
             EnsureSchema(connection)
 
             Const query As String =
-                "SELECT DISTINCT TRIM(kelas) AS kelas FROM mata_kuliah " &
-                "WHERE NULLIF(TRIM(kelas), '') IS NOT NULL ORDER BY TRIM(kelas)"
+                "SELECT DISTINCT kelas FROM (" &
+                "  SELECT TRIM(kelas) AS kelas FROM mata_kuliah WHERE NULLIF(TRIM(kelas), '') IS NOT NULL " &
+                "  UNION " &
+                "  SELECT TRIM(kelas) AS kelas FROM users WHERE role = 'mahasiswa' AND NULLIF(TRIM(kelas), '') IS NOT NULL" &
+                ") k ORDER BY kelas"
 
             Using cmd As New MySqlCommand(query, connection)
                 Using reader As MySqlDataReader = cmd.ExecuteReader()
@@ -1869,12 +2428,56 @@ Public Module DatabaseHelper
         Return hasil
     End Function
 
+    Private ReadOnly KelasPattern As New Regex(
+        "^\s*(TMD|TMJ|RKS|TI)(?:\s*-\s*([A-Z]{2,12}))?(?:[\s-]+|(?=\d))([1-9]|1[0-4])\s*([A-Z]{1,2})\s*$",
+        RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+
+    Private ReadOnly ProdiPrefixPattern As New Regex(
+        "^\s*(TMD|TMJ|RKS|TI)(?:\s|$|-|\d)",
+        RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+
+    ' Memvalidasi awalan prodi resmi (TI/TMD/TMJ/RKS) dan menormalisasi spasi/kapitalisasi kelas,
+    ' mis. "ti3c" / "TI  3C" / "TI-3C" -> ("TI 3C", "TI"), "ti-ccit1a" -> ("TI-CCIT 1A", "TI").
+    Public Function NormalisasiDanValidasiKelas(kelas As String) As (Kelas As String, Prodi As String)
+        Dim raw As String = If(kelas, "").Trim()
+        If raw.Length = 0 Then
+            Throw New ArgumentException(
+                "Kelas belum diisi. Contoh format: TI 3C, TMD 1A, atau TI-CCIT 1A.")
+        End If
+
+        Dim m As Match = KelasPattern.Match(raw)
+        If Not m.Success Then
+            If Not ProdiPrefixPattern.IsMatch(raw) Then
+                Throw New ArgumentException(
+                    "Awali kelas dengan kode prodi (TI, TMD, TMJ, RKS), mis. TI 3C atau TI-CCIT 1A.")
+            End If
+            Throw New ArgumentException(
+                "Format kelas tidak sesuai. Contoh: TI 3C, TMD 1A, atau TI-CCIT 1A.")
+        End If
+
+        Dim prodi As String = m.Groups(1).Value.ToUpperInvariant()
+        Dim subProgram As String = If(m.Groups(2).Success, m.Groups(2).Value.ToUpperInvariant(), "")
+        Dim tingkat As String = m.Groups(3).Value
+        Dim huruf As String = m.Groups(4).Value.ToUpperInvariant()
+
+        Dim canonicalKelas As String = If(
+            subProgram.Length > 0,
+            $"{prodi}-{subProgram} {tingkat}{huruf}",
+            $"{prodi} {tingkat}{huruf}")
+
+        If canonicalKelas.Length > 30 Then
+            Throw New ArgumentException("Kelas maksimal 30 karakter.")
+        End If
+
+        Return (canonicalKelas, prodi)
+    End Function
+
     Private Function InferProdiFromKelas(kelas As String) As String
-        Dim k As String = If(kelas, "").Trim().ToUpperInvariant()
-        If k.StartsWith("TMD", StringComparison.Ordinal) Then Return "TMD"
-        If k.StartsWith("TMJ", StringComparison.Ordinal) Then Return "TMJ"
-        If k.StartsWith("RKS", StringComparison.Ordinal) Then Return "RKS"
-        If k.StartsWith("TI", StringComparison.Ordinal) Then Return "TI"
+        Dim raw As String = If(kelas, "").Trim()
+        Dim m As Match = ProdiPrefixPattern.Match(raw)
+        If m.Success Then
+            Return m.Groups(1).Value.ToUpperInvariant()
+        End If
         Return ""
     End Function
 
@@ -1882,7 +2485,9 @@ Public Module DatabaseHelper
         Dim filterKelas As String = If(kelasFilter, "").Trim()
         Dim filterPeriode As String = If(periodeFilter, "").Trim()
         Const query As String =
-            "SELECT mk.id, mk.nama, COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
+            "SELECT mk.id, mk.nama, " &
+            "COALESCE(NULLIF(TRIM(mk.prodi), ''), SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(NULLIF(TRIM(mk.kelas), ''), 'TI'), ' ', 1), '-', 1)) AS prodi, " &
+            "COALESCE(NULLIF(TRIM(mk.kelas), ''), '-') AS kelas, " &
             "COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') AS periode, " &
             "mk.ruang, mk.dosen_id, d.nama AS dosen " &
             "FROM mata_kuliah mk " &
@@ -1905,6 +2510,7 @@ Public Module DatabaseHelper
                         items.Add(New MataKuliahItem With {
                             .Id = reader.GetInt32("id"),
                             .Nama = reader.GetString("nama"),
+                            .Prodi = reader.GetString("prodi"),
                             .Kelas = reader.GetString("kelas"),
                             .Periode = reader.GetString("periode"),
                             .Ruang = If(reader.IsDBNull(reader.GetOrdinal("ruang")), "", reader.GetString("ruang")),
@@ -1919,35 +2525,97 @@ Public Module DatabaseHelper
         Return items
     End Function
 
-    Public Sub AddMataKuliah(nama As String, kelas As String, ruang As String, dosenId As Integer, Optional periode As String = PeriodeGanjilDefault)
+    Private Sub CekMataKuliahDuplikat(
+        connection As MySqlConnection,
+        nama As String,
+        kelas As String,
+        dosenId As Integer,
+        periode As String,
+        kecualiId As Integer?
+    )
+        Dim cleanNama As String = If(nama, "").Trim()
         Dim cleanKelas As String = If(kelas, "").Trim()
         Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
-        Dim prodi As String = InferProdiFromKelas(cleanKelas)
 
-        Execute(
-            "INSERT INTO mata_kuliah (nama, prodi, kelas, periode, ruang, dosen_id) VALUES (@nama, @prodi, @kelas, @periode, @ruang, @dosen)",
-            ("@nama", nama.Trim()),
-            ("@prodi", NullIfEmpty(prodi)),
-            ("@kelas", NullIfEmpty(cleanKelas)),
-            ("@periode", cleanPeriode),
-            ("@ruang", NullIfEmpty(ruang)),
-            ("@dosen", dosenId))
+        If cleanNama.Length = 0 Then
+            Throw New ArgumentException("Nama mata kuliah belum diisi.")
+        End If
+
+        Const checkQuery As String =
+            "SELECT COUNT(*) FROM mata_kuliah " &
+            "WHERE LOWER(TRIM(nama)) = LOWER(@nama) " &
+            "  AND LOWER(TRIM(COALESCE(kelas, ''))) = LOWER(@kelas) " &
+            "  AND dosen_id = @dosenId " &
+            "  AND LOWER(COALESCE(NULLIF(TRIM(periode), ''), '2026/2027 Ganjil')) = LOWER(@periode) " &
+            "  AND id <> @id"
+
+        Using cmd As New MySqlCommand(checkQuery, connection)
+            cmd.Parameters.AddWithValue("@nama", cleanNama)
+            cmd.Parameters.AddWithValue("@kelas", cleanKelas)
+            cmd.Parameters.AddWithValue("@dosenId", dosenId)
+            cmd.Parameters.AddWithValue("@periode", cleanPeriode)
+            cmd.Parameters.AddWithValue("@id", If(kecualiId, 0))
+            If Convert.ToInt32(cmd.ExecuteScalar()) > 0 Then
+                Dim kelasLabel As String = If(cleanKelas.Length > 0, cleanKelas, "-")
+                Throw New ArgumentException(
+                    $"Mata kuliah '{cleanNama}' kelas {kelasLabel} dengan dosen tersebut pada {LabelPeriode(cleanPeriode)} sudah ada.")
+            End If
+        End Using
+    End Sub
+
+    Public Sub AddMataKuliah(nama As String, kelas As String, ruang As String, dosenId As Integer, Optional periode As String = PeriodeGanjilDefault)
+        Dim cleanNama As String = If(nama, "").Trim()
+        Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
+        Dim infoKelas = NormalisasiDanValidasiKelas(kelas)
+        Dim cleanKelas As String = infoKelas.Kelas
+        Dim prodi As String = infoKelas.Prodi
+
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            CekMataKuliahDuplikat(connection, cleanNama, cleanKelas, dosenId, cleanPeriode, Nothing)
+
+            Using cmd As New MySqlCommand(
+                "INSERT INTO mata_kuliah (nama, prodi, kelas, periode, ruang, dosen_id) VALUES (@nama, @prodi, @kelas, @periode, @ruang, @dosen)",
+                connection)
+                cmd.Parameters.AddWithValue("@nama", cleanNama)
+                cmd.Parameters.AddWithValue("@prodi", NullIfEmpty(prodi))
+                cmd.Parameters.AddWithValue("@kelas", NullIfEmpty(cleanKelas))
+                cmd.Parameters.AddWithValue("@periode", cleanPeriode)
+                cmd.Parameters.AddWithValue("@ruang", NullIfEmpty(ruang))
+                cmd.Parameters.AddWithValue("@dosen", dosenId)
+                cmd.ExecuteNonQuery()
+            End Using
+        End Using
     End Sub
 
     Public Sub UpdateMataKuliah(id As Integer, nama As String, kelas As String, ruang As String, dosenId As Integer, Optional periode As String = PeriodeGanjilDefault)
-        Dim cleanKelas As String = If(kelas, "").Trim()
+        Dim cleanNama As String = If(nama, "").Trim()
         Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
-        Dim prodi As String = InferProdiFromKelas(cleanKelas)
+        Dim infoKelas = NormalisasiDanValidasiKelas(kelas)
+        Dim cleanKelas As String = infoKelas.Kelas
+        Dim prodi As String = infoKelas.Prodi
 
-        Execute(
-            "UPDATE mata_kuliah SET nama = @nama, prodi = @prodi, kelas = @kelas, periode = @periode, ruang = @ruang, dosen_id = @dosen WHERE id = @id",
-            ("@nama", nama.Trim()),
-            ("@prodi", NullIfEmpty(prodi)),
-            ("@kelas", NullIfEmpty(cleanKelas)),
-            ("@periode", cleanPeriode),
-            ("@ruang", NullIfEmpty(ruang)),
-            ("@dosen", dosenId),
-            ("@id", id))
+        Using connection As New MySqlConnection(ConnectionString)
+            connection.Open()
+            EnsureSchema(connection)
+
+            CekMataKuliahDuplikat(connection, cleanNama, cleanKelas, dosenId, cleanPeriode, id)
+
+            Using cmd As New MySqlCommand(
+                "UPDATE mata_kuliah SET nama = @nama, prodi = @prodi, kelas = @kelas, periode = @periode, ruang = @ruang, dosen_id = @dosen WHERE id = @id",
+                connection)
+                cmd.Parameters.AddWithValue("@nama", cleanNama)
+                cmd.Parameters.AddWithValue("@prodi", NullIfEmpty(prodi))
+                cmd.Parameters.AddWithValue("@kelas", NullIfEmpty(cleanKelas))
+                cmd.Parameters.AddWithValue("@periode", cleanPeriode)
+                cmd.Parameters.AddWithValue("@ruang", NullIfEmpty(ruang))
+                cmd.Parameters.AddWithValue("@dosen", dosenId)
+                cmd.Parameters.AddWithValue("@id", id)
+                cmd.ExecuteNonQuery()
+            End Using
+        End Using
     End Sub
 
     Public Sub DeleteMataKuliah(id As Integer)
@@ -2586,7 +3254,7 @@ Public Module DatabaseHelper
                             .Kompetensi = reader.GetString("kompetensi"),
                             .Pertanyaan = reader.GetString("pertanyaan"),
                             .Responden = Convert.ToInt32(reader("responden")),
-                            .RataRata = Math.Round(Convert.ToDouble(reader("rata_rata")), 2)
+                            .RataRata = Math.Round(Convert.ToDouble(reader("rata_rata")), 6)
                         })
                     End While
                 End Using
@@ -2970,6 +3638,12 @@ Public Module DatabaseHelper
             connection.Open()
             EnsureSchema(connection)
 
+            ' Pastikan data pengisian lama sudah memiliki rincian edom_jawaban sebelum dihitung ulang.
+            Try
+                BackfillJawabanPengisianLama(connection)
+            Catch
+            End Try
+
             Using tx As MySqlTransaction = connection.BeginTransaction()
                 Try
                     Dim lama = AmbilPertanyaan(connection, tx, id)
@@ -2998,12 +3672,50 @@ Public Module DatabaseHelper
                     End Using
 
                     UrutkanUlangNomorPertanyaan(connection, tx)
+
+                    Dim statusBerubah As Boolean = lama.Aktif <> aktif
+                    Dim kompetensiAktifBerubah As Boolean = pindahKompetensi AndAlso (lama.Aktif OrElse aktif)
+                    If statusBerubah OrElse kompetensiAktifBerubah Then
+                        HitungUlangSkorPengisian(connection, tx)
+                    End If
+
                     tx.Commit()
                 Catch
                     tx.Rollback()
                     Throw
                 End Try
             End Using
+        End Using
+    End Sub
+
+    ' Menghitung ulang skor per kompetensi dan nilai rata-rata di edom_pengisian berdasarkan jawaban butir aktif
+    ' pada edom_jawaban agar Dashboard Dosen, Rekap Skor Admin, dan Rincian Nilai per Butir selalu sinkron.
+    Private Sub HitungUlangSkorPengisian(connection As MySqlConnection, tx As MySqlTransaction)
+        Const recalcQuery As String =
+            "UPDATE edom_pengisian p " &
+            "JOIN (" &
+            "  SELECT " &
+            "    j.pengisian_id, " &
+            "    ROUND(AVG(CASE WHEN LOWER(TRIM(q.kompetensi)) = 'pedagogik' THEN j.nilai END), 4) AS skor_pedagogik, " &
+            "    ROUND(AVG(CASE WHEN LOWER(TRIM(q.kompetensi)) = 'profesional' THEN j.nilai END), 4) AS skor_profesional, " &
+            "    ROUND(AVG(CASE WHEN LOWER(TRIM(q.kompetensi)) = 'kepribadian' THEN j.nilai END), 4) AS skor_kepribadian, " &
+            "    ROUND(AVG(CASE WHEN LOWER(TRIM(q.kompetensi)) = 'sosial' THEN j.nilai END), 4) AS skor_sosial, " &
+            "    ROUND(AVG(j.nilai), 4) AS nilai_rata_rata " &
+            "  FROM edom_jawaban j " &
+            "  JOIN edom_pertanyaan q ON q.id = j.pertanyaan_id " &
+            "  WHERE q.aktif = 1 " &
+            "  GROUP BY j.pengisian_id" &
+            ") s ON s.pengisian_id = p.id " &
+            "SET " &
+            "  p.skor_pedagogik = s.skor_pedagogik, " &
+            "  p.skor_profesional = s.skor_profesional, " &
+            "  p.skor_kepribadian = s.skor_kepribadian, " &
+            "  p.skor_sosial = s.skor_sosial, " &
+            "  p.nilai_rata_rata = s.nilai_rata_rata, " &
+            "  p.diisi_pada = p.diisi_pada"
+
+        Using cmd As New MySqlCommand(recalcQuery, connection, tx)
+            cmd.ExecuteNonQuery()
         End Using
     End Sub
 
@@ -3179,6 +3891,33 @@ Public Class RingkasanProgres
     Public Property PerMataKuliah As New List(Of ProgresMataKuliah)
 End Class
 
+Public Class RekapSkorDosenItem
+    Public Property DosenId As Integer
+    Public Property DosenNama As String
+    Public Property DosenNidn As String
+    Public Property ProdiList As String
+    Public Property JumlahKelas As Integer
+    Public Property TotalMahasiswa As Integer
+    Public Property SudahMengisi As Integer
+    Public Property SkorPedagogik As Double
+    Public Property SkorProfesional As Double
+    Public Property SkorKepribadian As Double
+    Public Property SkorSosial As Double
+    Public Property RataRataSkor As Double
+    Public Property NilaiFuzzy As Double
+    Public Property PredikatFuzzy As String = "Belum Ada Nilai"
+End Class
+
+Public Class AkunAdminItem
+    Public Property Id As Integer
+    Public Property Username As String
+    Public Property Nama As String
+    Public Property Role As String
+    Public Property Kelas As String
+    Public Property DosenId As Integer?
+    Public Property DosenNama As String
+End Class
+
 Public Class DosenItem
     Public Property Id As Integer
     Public Property Nidn As String
@@ -3206,6 +3945,7 @@ End Class
 Public Class MataKuliahItem
     Public Property Id As Integer
     Public Property Nama As String
+    Public Property Prodi As String
     Public Property Kelas As String
     Public Property Periode As String = DatabaseHelper.PeriodeGanjilDefault
     Public Property Ruang As String

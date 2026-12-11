@@ -19,6 +19,11 @@ Public Class FormEvaluasiEdom
     Private ReadOnly _barisPerPertanyaan As New Dictionary(Of Integer, Panel)
     Private ReadOnly _opsiPerPertanyaan As New Dictionary(Of Integer, List(Of RadioButton))
     Private txtSaran As TextBox
+    Private _jawabanAwal As New Dictionary(Of Integer, Integer)
+    Private _saranAwal As String = ""
+    Private _formulirSiap As Boolean
+    Private _sedangMenyimpan As Boolean
+    Private _tersimpan As Boolean
 
     Public Sub New(username As String, item As EdomMahasiswaItem)
         InitializeComponent()
@@ -83,6 +88,9 @@ Public Class FormEvaluasiEdom
         End If
 
         BangunFormulir(sudahDievaluasi, jawabanLama)
+        _jawabanAwal = AmbilJawaban()
+        _saranAwal = If(txtSaran?.Text, "").Trim()
+        _formulirSiap = True
 
         lblMemuat.Visible = False
         flpIsi.Visible = True
@@ -321,6 +329,7 @@ Public Class FormEvaluasiEdom
         Dim saran As String = txtSaran.Text.Trim()
         Dim mkId As Integer = _item.MataKuliahId.Value
 
+        _sedangMenyimpan = True
         SetBusy(True)
 
         Try
@@ -332,6 +341,7 @@ Public Class FormEvaluasiEdom
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information)
 
+            _tersimpan = True
             DialogResult = DialogResult.OK
             Close()
         Catch ex As ArgumentException
@@ -339,6 +349,7 @@ Public Class FormEvaluasiEdom
         Catch ex As Exception
             TampilkanStatusError(DatabaseHelper.DescribeError(ex))
         Finally
+            _sedangMenyimpan = False
             If Not IsDisposed Then SetBusy(False)
         End Try
     End Sub
@@ -360,9 +371,54 @@ Public Class FormEvaluasiEdom
         UseWaitCursor = busy
     End Sub
 
+    Private Function AdaPerubahanBelumDisimpan() As Boolean
+        If Not _formulirSiap Then Return False
+
+        Dim jawabanSekarang As Dictionary(Of Integer, Integer) = AmbilJawaban()
+        If jawabanSekarang.Count <> _jawabanAwal.Count Then Return True
+        For Each kv In jawabanSekarang
+            Dim nilaiAwal As Integer
+            If Not _jawabanAwal.TryGetValue(kv.Key, nilaiAwal) OrElse nilaiAwal <> kv.Value Then
+                Return True
+            End If
+        Next
+
+        Dim saranSekarang As String = If(txtSaran?.Text, "").Trim()
+        Return Not String.Equals(saranSekarang, _saranAwal, StringComparison.Ordinal)
+    End Function
+
+    Private Sub FormEvaluasiEdom_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
+        If _tersimpan Then Return
+
+        If _sedangMenyimpan Then
+            e.Cancel = True
+            Return
+        End If
+
+        If e.CloseReason = CloseReason.WindowsShutDown OrElse
+           e.CloseReason = CloseReason.TaskManagerClosing OrElse
+           e.CloseReason = CloseReason.ApplicationExitCall Then
+            Return
+        End If
+        If Not AdaPerubahanBelumDisimpan() Then Return
+
+        Dim konfirmasi As DialogResult = MessageBox.Show(
+            "Perubahan jawaban evaluasi belum disimpan. Yakin ingin keluar dan membuang perubahan?",
+            "Konfirmasi Tutup Formulir",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2)
+
+        If konfirmasi <> DialogResult.Yes Then
+            e.Cancel = True
+        End If
+    End Sub
+
     Private Sub btnBatal_Click(sender As Object, e As EventArgs) Handles btnBatal.Click
-        DialogResult = DialogResult.Cancel
-        Close()
+        ' Saat tampil modal (ShowDialog), btnBatal.DialogResult = Cancel otomatis memicu FormClosing satu kali.
+        If Not Modal Then
+            Close()
+        End If
     End Sub
 
 End Class

@@ -1,4 +1,5 @@
 Imports System.Drawing
+Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 
 Public Class Dashboard
@@ -15,7 +16,13 @@ Public Class Dashboard
     Private initializingPeriode As Boolean
     Private currentKelas As String = "TI 3C"
     Private lastTotalTersedia As Integer = -1
+    Private hoveredScheduleRow As Integer = -1
     Private ReadOnly headerTooltip As New ToolTip()
+    Private ReadOnly ActionButtonFont As New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold)
+    Private ReadOnly StatusBadgeFont As New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold)
+    Private ReadOnly ActionButtonColor As Color = Color.FromArgb(30, 59, 51)
+    Private ReadOnly ActionButtonHoverColor As Color = Color.FromArgb(46, 82, 72)
+    Private ReadOnly PendingStatusColor As Color = Color.FromArgb(156, 101, 0)
 
     Public Sub New()
         InitializeComponent()
@@ -87,13 +94,26 @@ Public Class Dashboard
                 End Using
             End Sub
 
-        dgvSchedule.RowTemplate.Height = 38
+        dgvSchedule.RowTemplate.Height = 44
         dgvSchedule.ColumnHeadersHeight = 40
         dgvSchedule.RowHeadersVisible = False
         dgvSchedule.BorderStyle = BorderStyle.None
         dgvSchedule.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal
         dgvSchedule.GridColor = Color.FromArgb(230, 234, 230)
         dgvSchedule.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 248)
+
+        colDosen.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter
+        colDosen.HeaderCell.Style.Padding = New Padding(0)
+        colDosen.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
+        colDosen.DefaultCellStyle.Padding = New Padding(0)
+        colDosen.DefaultCellStyle.ForeColor = PendingStatusColor
+        colDosen.DefaultCellStyle.SelectionForeColor = PendingStatusColor
+        colDosen.DefaultCellStyle.Font = StatusBadgeFont
+
+        colRuangan.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter
+        colRuangan.HeaderCell.Style.Padding = New Padding(0)
+        colRuangan.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
+        colRuangan.DefaultCellStyle.Padding = New Padding(0)
 
         If String.IsNullOrWhiteSpace(Username) Then
             Username = "Mahasiswa"
@@ -234,6 +254,8 @@ Public Class Dashboard
     ) Handles MyBase.FormClosed
 
         headerTooltip.Dispose()
+        ActionButtonFont.Dispose()
+        StatusBadgeFont.Dispose()
         If Not loggingOut AndAlso Not navigating Then
             Application.Exit()
         End If
@@ -268,9 +290,15 @@ Public Class Dashboard
                     "Isi Evaluasi"
                 )
 
-                dgvSchedule.Rows(rowIndex).Tag = item
+                Dim row As DataGridViewRow = dgvSchedule.Rows(rowIndex)
+                row.Tag = item
+                For Each cell As DataGridViewCell In row.Cells
+                    cell.ToolTipText = "Klik baris ini untuk mengisi evaluasi EDOM"
+                Next
             End If
         Next
+
+        hoveredScheduleRow = -1
 
         lastTotalTersedia = totalTersedia
         lblIpkValue.Text = totalTersedia.ToString()
@@ -304,12 +332,101 @@ Public Class Dashboard
             TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.WordBreak)
     End Sub
 
+    Private Sub dgvSchedule_CellPainting(
+        sender As Object,
+        e As DataGridViewCellPaintingEventArgs
+    ) Handles dgvSchedule.CellPainting
+
+        If e.RowIndex < 0 OrElse e.ColumnIndex <> colRuangan.Index Then Return
+
+        e.Paint(e.ClipBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.Border)
+
+        Dim btnW As Integer = Math.Max(92, Math.Min(122, e.CellBounds.Width - 16))
+        Dim btnH As Integer = Math.Max(24, Math.Min(30, e.CellBounds.Height - 10))
+        Dim btnRect As New Rectangle(
+            e.CellBounds.X + (e.CellBounds.Width - btnW) \ 2,
+            e.CellBounds.Y + (e.CellBounds.Height - btnH) \ 2,
+            btnW,
+            btnH)
+
+        Dim isHovered As Boolean = e.RowIndex = hoveredScheduleRow
+        Dim fillColor As Color = If(isHovered, ActionButtonHoverColor, ActionButtonColor)
+        Dim prevMode As SmoothingMode = e.Graphics.SmoothingMode
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+
+        Using path As GraphicsPath = CreateRoundedRectPath(btnRect, 6)
+            Using brush As New SolidBrush(fillColor)
+                e.Graphics.FillPath(brush, path)
+            End Using
+        End Using
+        e.Graphics.SmoothingMode = prevMode
+
+        Dim labelText As String = If(e.FormattedValue?.ToString(), "Isi Evaluasi")
+        TextRenderer.DrawText(
+            e.Graphics,
+            labelText,
+            ActionButtonFont,
+            btnRect,
+            Color.White,
+            TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine)
+
+        e.Handled = True
+    End Sub
+
+    Private Shared Function CreateRoundedRectPath(rect As Rectangle, radius As Integer) As GraphicsPath
+        Dim path As New GraphicsPath()
+        Dim d As Integer = Math.Min(radius * 2, Math.Min(rect.Width, rect.Height))
+        path.AddArc(rect.X, rect.Y, d, d, 180, 90)
+        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90)
+        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90)
+        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90)
+        path.CloseFigure()
+        Return path
+    End Function
+
+    Private Sub dgvSchedule_CellMouseMove(
+        sender As Object,
+        e As DataGridViewCellMouseEventArgs
+    ) Handles dgvSchedule.CellMouseMove
+
+        If e.RowIndex >= 0 AndAlso e.RowIndex < dgvSchedule.Rows.Count Then
+            dgvSchedule.Cursor = Cursors.Hand
+            If hoveredScheduleRow <> e.RowIndex Then
+                Dim prevRow As Integer = hoveredScheduleRow
+                hoveredScheduleRow = e.RowIndex
+                InvalidateActionCell(prevRow)
+                InvalidateActionCell(hoveredScheduleRow)
+            End If
+        Else
+            ResetScheduleHover()
+        End If
+    End Sub
+
+    Private Sub dgvSchedule_MouseLeave(sender As Object, e As EventArgs) Handles dgvSchedule.MouseLeave
+        ResetScheduleHover()
+    End Sub
+
+    Private Sub ResetScheduleHover()
+        dgvSchedule.Cursor = Cursors.Default
+        If hoveredScheduleRow >= 0 Then
+            Dim prevRow As Integer = hoveredScheduleRow
+            hoveredScheduleRow = -1
+            InvalidateActionCell(prevRow)
+        End If
+    End Sub
+
+    Private Sub InvalidateActionCell(rowIndex As Integer)
+        If rowIndex >= 0 AndAlso rowIndex < dgvSchedule.Rows.Count Then
+            dgvSchedule.InvalidateCell(colRuangan.Index, rowIndex)
+        End If
+    End Sub
+
     Private Async Sub dgvSchedule_CellClick(
         sender As Object,
         e As DataGridViewCellEventArgs
     ) Handles dgvSchedule.CellClick
 
-        If e.RowIndex < 0 OrElse e.ColumnIndex <> 3 Then Return
+        If loadingData OrElse e.RowIndex < 0 Then Return
 
         Dim item As EdomMahasiswaItem =
             TryCast(dgvSchedule.Rows(e.RowIndex).Tag, EdomMahasiswaItem)

@@ -200,7 +200,7 @@ Public Class FormRincianButir
     End Function
 
     Private Shared Function PredikatButir(butir As RataRataButirItem) As String
-        Return PredikatSkor(If(butir.Responden > 0, butir.RataRata, 0))
+        Return PredikatSkor(If(butir.Responden > 0, Math.Round(butir.RataRata, 2), 0))
     End Function
 
     ' Rata-rata dari semua jawaban (bukan rata-rata dari rata-rata), sehingga butir dengan responden lebih banyak berbobot sesuai.

@@ -16,6 +16,12 @@ Public Class pengisianEdom
     Private loadingData As Boolean
     Private initializingPeriode As Boolean
 
+    Private ReadOnly CardTitleFont As New Font("Segoe UI", 12.0F, FontStyle.Bold)
+    Private ReadOnly CardSubtitleFont As New Font("Segoe UI", 9.5F)
+    Private ReadOnly CardStatusFont As New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold)
+    Private ReadOnly CardButtonFont As New Font("Segoe UI Semibold", 9.5F, FontStyle.Bold)
+    Private ReadOnly CardTooltip As New ToolTip()
+
     Public Sub New()
         InitializeComponent()
 
@@ -27,6 +33,12 @@ Public Class pengisianEdom
             cmbPeriode.SelectedIndex = 0
         End If
         initializingPeriode = False
+
+        pnlCardContainer.AutoScroll = False
+        pnlCardContainer.HorizontalScroll.Enabled = False
+        pnlCardContainer.HorizontalScroll.Visible = False
+        pnlCardContainer.HorizontalScroll.Maximum = 0
+        pnlCardContainer.AutoScroll = True
     End Sub
 
     Public ReadOnly Property SelectedPeriode As String
@@ -84,9 +96,21 @@ Public Class pengisianEdom
         End Try
     End Function
 
+    Private Function ComputeCardWidth() As Integer
+        Dim sbReserve As Integer = If(
+            pnlCardContainer.VerticalScroll.Visible,
+            12,
+            SystemInformation.VerticalScrollBarWidth + 12)
+        Return Math.Max(680, pnlCardContainer.ClientSize.Width - sbReserve)
+    End Function
+
     Private Sub RenderCards(items As List(Of EdomMahasiswaItem), periodeAktif As String)
         pnlCardContainer.SuspendLayout()
-        pnlCardContainer.Controls.Clear()
+        While pnlCardContainer.Controls.Count > 0
+            Dim oldCtrl As Control = pnlCardContainer.Controls(0)
+            pnlCardContainer.Controls.RemoveAt(0)
+            oldCtrl.Dispose()
+        End While
 
         If items Is Nothing OrElse items.Count = 0 Then
             ShowState($"Belum ada data dosen atau mata kuliah yang tersedia pada {DatabaseHelper.LabelPeriode(periodeAktif)}.", showRetry:=False)
@@ -97,7 +121,7 @@ Public Class pengisianEdom
         pnlState.Visible = False
         pnlCardContainer.Visible = True
 
-        Dim cardWidth As Integer = Math.Max(700, pnlCardContainer.ClientSize.Width - 30)
+        Dim cardWidth As Integer = ComputeCardWidth()
 
         For Each item In items
             Dim card As Panel = CreateDosenCard(item, cardWidth)
@@ -105,64 +129,74 @@ Public Class pengisianEdom
         Next
 
         pnlCardContainer.ResumeLayout(True)
-    End Sub
 
+        ' Setelah seluruh kartu terpasang, sesuaikan ulang lebar bila scrollbar vertikal muncul.
+        Dim adjustedWidth As Integer = ComputeCardWidth()
+        If adjustedWidth <> cardWidth Then
+            pnlCardContainer.SuspendLayout()
+            For Each ctrl As Control In pnlCardContainer.Controls
+                Dim pnl = TryCast(ctrl, Panel)
+                If pnl IsNot Nothing Then LayoutDosenCard(pnl, adjustedWidth)
+            Next
+            pnlCardContainer.ResumeLayout(True)
+        End If
+    End Sub
 
     Private Function CreateDosenCard(item As EdomMahasiswaItem, cardWidth As Integer) As Panel
         Dim card As New Panel With {
-    .BackColor = Color.White,
-    .Size = New Size(cardWidth, 116),
-    .Margin = New Padding(0, 0, 0, 16),
-    .Tag = item,
-    .Padding = New Padding(1)
-}
+            .BackColor = Color.White,
+            .Size = New Size(cardWidth, 116),
+            .Margin = New Padding(0, 0, 0, 16),
+            .Tag = item,
+            .Padding = New Padding(1)
+        }
 
         Dim nidnText As String = If(String.IsNullOrWhiteSpace(item.DosenNidn), "", $" ({item.DosenNidn})")
 
         Dim lblNama As New Label With {
-        .Text = $"{item.DosenNama}{nidnText}",
-        .Font = New Font("Segoe UI", 12.0F, FontStyle.Bold),
-        .ForeColor = Color.FromArgb(30, 59, 51),
-        .Location = New Point(28, 20),
-        .AutoSize = True
-    }
+            .Name = "lblNama",
+            .Text = $"{item.DosenNama}{nidnText}",
+            .Font = CardTitleFont,
+            .ForeColor = Color.FromArgb(30, 59, 51),
+            .Location = New Point(24, 18),
+            .AutoSize = False
+        }
 
-        Dim matkulText As String
-
-        If item.MataKuliahId.HasValue Then
-            matkulText = $"Mata Kuliah: {item.MataKuliahNama}"
-        Else
-            matkulText = "Belum ada mata kuliah yang diampu"
-        End If
+        Dim matkulText As String = If(
+            item.MataKuliahId.HasValue,
+            $"Mata Kuliah: {item.MataKuliahNama}",
+            "Belum ada mata kuliah yang diampu")
 
         Dim lblMatkul As New Label With {
-        .Text = matkulText,
-        .Font = New Font("Segoe UI", 9.5F),
-        .ForeColor = Color.FromArgb(108, 117, 125),
-        .Location = New Point(28, 55),
-        .AutoSize = True
-    }
+            .Name = "lblMatkul",
+            .Text = matkulText,
+            .Font = CardSubtitleFont,
+            .ForeColor = Color.FromArgb(108, 117, 125),
+            .Location = New Point(24, 52),
+            .AutoSize = False
+        }
+
+        CardTooltip.SetToolTip(lblNama, lblNama.Text)
+        CardTooltip.SetToolTip(lblMatkul, lblMatkul.Text)
 
         Dim btnEval As New Button With {
-        .Size = New Size(190, 48),
-        .FlatStyle = FlatStyle.Flat,
-        .Font = New Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
-        .Anchor = AnchorStyles.Top Or AnchorStyles.Right,
-        .Cursor = Cursors.Hand,
-        .Tag = item
-    }
-
+            .Name = "btnEval",
+            .Size = New Size(190, 46),
+            .FlatStyle = FlatStyle.Flat,
+            .Font = CardButtonFont,
+            .Cursor = Cursors.Hand,
+            .Tag = item
+        }
         btnEval.FlatAppearance.BorderSize = 0
 
         Dim lblStatus As New Label With {
-        .Font = New Font("Segoe UI Semibold", 9.0F, FontStyle.Bold),
-        .Size = New Size(190, 30),
-        .TextAlign = ContentAlignment.MiddleCenter,
-        .Anchor = AnchorStyles.Top Or AnchorStyles.Right
-    }
+            .Name = "lblStatus",
+            .Font = CardStatusFont,
+            .Size = New Size(190, 30),
+            .TextAlign = ContentAlignment.MiddleCenter
+        }
 
         If Not item.MataKuliahId.HasValue Then
-
             lblStatus.Text = "Belum Ada Matkul"
             lblStatus.BackColor = Color.FromArgb(240, 240, 240)
             lblStatus.ForeColor = Color.FromArgb(108, 117, 125)
@@ -172,9 +206,7 @@ Public Class pengisianEdom
             btnEval.ForeColor = Color.FromArgb(140, 140, 140)
             btnEval.Enabled = False
             btnEval.Cursor = Cursors.Default
-
         ElseIf item.SudahDievaluasi Then
-
             lblStatus.Text = $"✓ Sudah Dievaluasi ({item.NilaiRataRata:0.00})"
             lblStatus.BackColor = Color.FromArgb(220, 245, 230)
             lblStatus.ForeColor = Color.FromArgb(25, 135, 84)
@@ -186,9 +218,7 @@ Public Class pengisianEdom
             btnEval.FlatAppearance.MouseOverBackColor = Color.FromArgb(224, 234, 228)
 
             AddHandler btnEval.Click, AddressOf BtnEval_Click
-
         Else
-
             lblStatus.Text = "Belum Dievaluasi"
             lblStatus.BackColor = Color.FromArgb(255, 243, 205)
             lblStatus.ForeColor = Color.FromArgb(156, 101, 0)
@@ -200,33 +230,72 @@ Public Class pengisianEdom
             btnEval.FlatAppearance.MouseOverBackColor = Color.FromArgb(46, 82, 72)
 
             AddHandler btnEval.Click, AddressOf BtnEval_Click
-
         End If
-
-        btnEval.Location = New Point(cardWidth - btnEval.Width - 28, 34)
-        lblStatus.Location = New Point(btnEval.Left - lblStatus.Width - 20, 43)
 
         card.Controls.Add(lblNama)
         card.Controls.Add(lblMatkul)
         card.Controls.Add(lblStatus)
         card.Controls.Add(btnEval)
 
+        LayoutDosenCard(card, cardWidth)
 
         AddHandler card.Paint,
-    Sub(sender As Object, e As PaintEventArgs)
-        Using borderPen As New Pen(Color.FromArgb(225, 232, 228), 1)
-            e.Graphics.DrawRectangle(
-                borderPen,
-                0,
-                0,
-                card.Width - 1,
-                card.Height - 1
-            )
-        End Using
-    End Sub
+            Sub(sender As Object, e As PaintEventArgs)
+                Using borderPen As New Pen(Color.FromArgb(225, 232, 228), 1)
+                    e.Graphics.DrawRectangle(
+                        borderPen,
+                        0,
+                        0,
+                        card.Width - 1,
+                        card.Height - 1)
+                End Using
+            End Sub
 
         Return card
     End Function
+
+    ' Menata lebar teks dosen & mata kuliah agar membungkus rapi dan selalu menjaga jarak aman dari badge status.
+    Private Shared Sub LayoutDosenCard(card As Panel, cardWidth As Integer)
+        Dim lblNama = TryCast(card.Controls("lblNama"), Label)
+        Dim lblMatkul = TryCast(card.Controls("lblMatkul"), Label)
+        Dim lblStatus = TryCast(card.Controls("lblStatus"), Label)
+        Dim btnEval = TryCast(card.Controls("btnEval"), Button)
+        If lblNama Is Nothing OrElse lblMatkul Is Nothing OrElse lblStatus Is Nothing OrElse btnEval Is Nothing Then
+            card.Width = cardWidth
+            Return
+        End If
+
+        Const leftMargin As Integer = 24
+        Const rightMargin As Integer = 24
+        Const gapBtnStatus As Integer = 16
+        Const gapTextStatus As Integer = 20
+        Const topBottomPad As Integer = 18
+
+        Dim btnLeft As Integer = cardWidth - btnEval.Width - rightMargin
+        Dim statusLeft As Integer = btnLeft - lblStatus.Width - gapBtnStatus
+        Dim maxTextWidth As Integer = Math.Max(180, statusLeft - leftMargin - gapTextStatus)
+
+        Dim flags As TextFormatFlags = TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl
+
+        Dim namaMeasured As Size = TextRenderer.MeasureText(
+            lblNama.Text, lblNama.Font, New Size(maxTextWidth, Integer.MaxValue), flags)
+        lblNama.MaximumSize = New Size(maxTextWidth, 0)
+        lblNama.Location = New Point(leftMargin, topBottomPad)
+        lblNama.Size = New Size(maxTextWidth, Math.Max(24, namaMeasured.Height + 4))
+
+        Dim matkulMeasured As Size = TextRenderer.MeasureText(
+            lblMatkul.Text, lblMatkul.Font, New Size(maxTextWidth, Integer.MaxValue), flags)
+        lblMatkul.MaximumSize = New Size(maxTextWidth, 0)
+        lblMatkul.Location = New Point(leftMargin, lblNama.Bottom + 6)
+        lblMatkul.Size = New Size(maxTextWidth, Math.Max(20, matkulMeasured.Height + 4))
+
+        Dim cardHeight As Integer = Math.Max(112, lblMatkul.Bottom + topBottomPad)
+        card.Size = New Size(cardWidth, cardHeight)
+
+        btnEval.Location = New Point(btnLeft, (cardHeight - btnEval.Height) \ 2)
+        lblStatus.Location = New Point(statusLeft, (cardHeight - lblStatus.Height) \ 2)
+        card.Invalidate()
+    End Sub
 
 
     Private Async Sub BtnEval_Click(sender As Object, e As EventArgs)
@@ -256,12 +325,16 @@ Public Class pengisianEdom
     End Sub
 
     Private Sub pnlCardContainer_Resize(sender As Object, e As EventArgs) Handles pnlCardContainer.Resize
-        Dim cardWidth As Integer = Math.Max(700, pnlCardContainer.ClientSize.Width - 30)
+        Dim cardWidth As Integer = ComputeCardWidth()
         pnlCardContainer.SuspendLayout()
         For Each ctrl As Control In pnlCardContainer.Controls
-            ctrl.Width = cardWidth
+            Dim pnl = TryCast(ctrl, Panel)
+            If pnl IsNot Nothing Then
+                LayoutDosenCard(pnl, cardWidth)
+            End If
         Next
-        pnlCardContainer.ResumeLayout(False)
+        pnlCardContainer.ResumeLayout(True)
+        pnlCardContainer.PerformLayout()
     End Sub
 
     Private Sub SetActiveMenuButton(activeButton As Button)
@@ -355,6 +428,14 @@ Public Class pengisianEdom
         If Not loggingOut AndAlso Not navigatingBack Then
             Application.Exit()
         End If
+    End Sub
+
+    Private Sub pengisianEdom_Disposed(sender As Object, e As EventArgs) Handles MyBase.Disposed
+        CardTitleFont.Dispose()
+        CardSubtitleFont.Dispose()
+        CardStatusFont.Dispose()
+        CardButtonFont.Dispose()
+        CardTooltip.Dispose()
     End Sub
 
 End Class

@@ -39,41 +39,41 @@
   - **File:** `WinFormsApp1/Dashboard.Designer.vb`, `WinFormsApp1/Dashboard.vb`
   - **Status Fix:** `MinimumSize` diatur ke `1100 x 720`; `lblWelcome` dan `lblInfo` memakai anchor `Top Or Left Or Right` dengan `AutoEllipsis = True` dan lebar terkunci di kiri kontrol `Periode:`, ditambah `ToolTip` nama/info lengkap sehingga tidak pernah bertabrakan di lebar `1100px`.
 
-- [ ] **8. Form `Dosen & Mata Kuliah` (Admin): bisa membuat data duplikat, tanpa tombol `"Kosongkan"`, tanpa notifikasi sukses, dan tombol `"Tambah"` tetap aktif saat edit**
-  - **File:** `WinFormsApp1/AdminDashboard.vb` (baris 360–591), `WinFormsApp1/DatabaseHelper.vb` (baris 1730–1743, 1906–1951)
-  - **Detail:** Tidak ada proteksi duplikat nama dosen (ketika NIP kosong) maupun duplikat mata kuliah `(nama, kelas, dosen_id, periode)`. Karena tombol hijau utama **Tambah mata kuliah** tetap aktif saat memilih baris untuk edit, salah klik langsung menciptakan mata kuliah kembar. Tidak ada tombol *Kosongkan* dan tidak ada pesan sukses setelah simpan/tambah/hapus.
+- [x] **8. Form `Dosen & Mata Kuliah` (Admin): bisa membuat data duplikat, tanpa tombol `"Kosongkan"`, tanpa notifikasi sukses, dan tombol `"Tambah"` tetap aktif saat edit**
+  - **File:** `WinFormsApp1/AdminDashboard.vb`, `WinFormsApp1/AdminDashboard.Designer.vb`, `WinFormsApp1/DatabaseHelper.vb`
+  - **Status Fix:** Ditambahkan proteksi duplikat di `DatabaseHelper` (`CekDosenDuplikat`: NIP unik, nama dosen sama diperbolehkan hanya jika NIP berbeda dan ditolak jika NIP kosong; `CekMataKuliahDuplikat`: kombinasi `(nama, kelas, dosen_id, periode)` unik dengan tetap mengizinkan team teaching beda dosen & beda semester). Ditambahkan tombol **`Kosongkan`** pada panel Dosen & Mata Kuliah dalam `FlowLayoutPanel` adaptif, tombol **`Tambah`** otomatis nonaktif (warna redup) selama mode edit, serta popup **`MessageBox.Show`** informasi setiap kali Tambah/Simpan/Hapus berhasil.
 
-- [ ] **9. Tidak ada pencarian/filter di tabel Kelola Dosen (61 baris) & Mata Kuliah (329 baris), serta belum ada kelola akun & rekap skor di Admin** *(Sebagian)*
-  - **File:** `WinFormsApp1/AdminDashboard.Designer.vb`, `WinFormsApp1/DatabaseHelper.vb` (baris 689–717)
-  - **Detail:** 42 kelas di luar `TI 3C` kini sudah memiliki masing-masing 1 akun mahasiswa (`mahasiswa<kelas>` / `12345`) sehingga progres Prodi lain (`TMD`, `TMJ`, `RKS`) tidak lagi `0 / 0`. Namun pencarian/filter di tabel Kelola Dosen & Mata Kuliah serta menu kelola akun dan rekap skor dosen di Admin belum dibuat.
+- [x] **9. Tidak ada pencarian/filter di tabel Kelola Dosen (61 baris) & Mata Kuliah (329 baris), serta belum ada kelola akun & rekap skor di Admin**
+  - **File:** `WinFormsApp1/AdminDashboard.Designer.vb`, `WinFormsApp1/AdminDashboard.vb`, `WinFormsApp1/DatabaseHelper.vb`
+  - **Status Fix:** Ditambahkan pencarian instan **Nama/NIP** pada tabel Kelola Dosen serta filter **Prodi + pencarian Nama MK/Kelas/Dosen** pada tabel Kelola Mata Kuliah (lengkap dengan penghitung hasil & clear edit-mode aman saat baris tersaring keluar). Ditambahkan menu baru **Rekap Skor Dosen** (agregasi per dosen per periode & Prodi, filter predikat & cari Nama/NIP, nilai 4 kompetensi + Indeks Fuzzy Tsukamoto Z sinkron 100% dengan Portal Dosen, serta akses 1-klik **Lihat Butir** ke `FormRincianButir`). Ditambahkan menu baru **Kelola Akun** untuk semua 3 role (`admin`, `dosen`, `mahasiswa`) lengkap dengan tambah, edit, reset password opsional, tampilkan password, hapus (cascade aman untuk mahasiswa & mempertahankan master dosen), filter role & cari, serta proteksi anti hapus/ubah role akun admin yang sedang login maupun admin terakhir.
 
-- [ ] **10. Input `Kelas` bebas di Admin bisa memutus sinkronisasi dengan filter Prodi & daftar matkul Mahasiswa**
-  - **File:** `WinFormsApp1/DatabaseHelper.vb`
-  - **Detail:** Jika admin mengetik kelas tanpa awalan `TI`/`TMD`/`TMJ`/`RKS` (mis. `"3C"`), mata kuliah tidak muncul saat difilter per Prodi. Jika salah spasi (mis. `"TI3C"` vs `"TI 3C"`), mata kuliah tidak tampil di akun mahasiswa kelas `TI 3C`.
+- [x] **10. Input `Kelas` bebas di Admin bisa memutus sinkronisasi dengan filter Prodi & daftar matkul Mahasiswa**
+  - **File:** `WinFormsApp1/DatabaseHelper.vb`, `WinFormsApp1/AdminDashboard.vb`, `WinFormsApp1/AdminDashboard.Designer.vb`
+  - **Status Fix:** Ditambahkan `DatabaseHelper.NormalisasiDanValidasiKelas` yang mewajibkan awalan kode prodi resmi (`TI`, `TMD`, `TMJ`, `RKS`, termasuk variasi kerjasama seperti `TI-CCIT 1A`, `TMD-LZPU 1A`, `TI-MSU 1A`) serta menormalisasi spasi/kapitalisasi otomatis (mis. `"TI3C"`, `"ti 3 c"`, `"TI-3C"` → `"TI 3C"` dengan `prodi = "TI"`, `"ti-ccit1a"` → `"TI-CCIT 1A"`). Diterapkan di validasi UI & backend untuk **Kelola Mata Kuliah** (`AddMataKuliah`/`UpdateMataKuliah`, sebelum cek duplikat) dan **Kelola Akun** mahasiswa (`ValidasiAkunInput`), dilengkapi `ToolTip` format kelas serta `GetDaftarKelas` gabungan `mata_kuliah` & `users`.
 
-- [ ] **11. Mengubah kompetensi atau menonaktifkan butir pertanyaan yang sudah dijawab tidak menghitung ulang skor di `edom_pengisian`**
-  - **File:** `WinFormsApp1/DatabaseHelper.vb` (baris 2965–3008)
-  - **Detail:** Skor di `edom_pengisian` tetap menyimpan snapshot lama, sedangkan *Rincian Nilai per Butir* memakai struktur/status `edom_pertanyaan` terbaru, sehingga nilai kedua tampilan bisa berbeda setelah admin mengubah butir.
+- [x] **11. Mengubah kompetensi atau menonaktifkan butir pertanyaan yang sudah dijawab tidak menghitung ulang skor di `edom_pengisian`**
+  - **File:** `WinFormsApp1/DatabaseHelper.vb`, `WinFormsApp1/AdminDashboard.vb`, `WinFormsApp1/FormRincianButir.vb`
+  - **Status Fix:** Ditambahkan `HitungUlangSkorPengisian` di dalam transaksi `UpdatePertanyaanEdom` (didahului `BackfillJawabanPengisianLama`) yang otomatis menghitung ulang `skor_pedagogik`, `skor_profesional`, `skor_kepribadian`, `skor_sosial`, dan `nilai_rata_rata` di `edom_pengisian` dari jawaban butir aktif (`edom_jawaban`) tanpa mengubah timestamp `diisi_pada` setiap kali status `aktif` atau `kompetensi` butir aktif berubah. Presisi `GetRataRataPerButir` juga dinaikkan ke 6 desimal (dengan `PredikatButir` tetap membulatkan ke 2 desimal) untuk menghilangkan selisih *double-rounding* `0.01`, sehingga **Dashboard Dosen**, **Rincian Nilai per Butir**, **Rekap Skor Admin**, dan **Dashboard Mahasiswa** sinkron 100% (`0.00`).
 
 - [x] **12. Kritik & Saran di Dashboard Dosen terpotong, dan 4 judul kompetensi di `pnlAspects` terpotong pada lebar minimum `1100px`**
   - **File:** `WinFormsApp1/dashboard_dosen.vb`, `WinFormsApp1/dashboard_dosen.Designer.vb`
   - **Status Fix:** `colFSaran` diaktifkan `WrapMode = True` dengan `AutoSizeRowsMode = AllCells` serta popup detail saat baris diklik; 4 label judul kompetensi di `pnlAspects` menggunakan `Dock = Fill` dengan tinggi baris `40px` di posisi `(270, 20)` agar otomatis wrap rapi tanpa terpotong di lebar `1100px`; `pnlMainContent.AutoScroll` dimatikan agar tidak terjadi nested scroll; ditambahkan pemisah `pnlSpacerMetrics` (`14px`) antara 4 kartu metrik dan `Indeks Kinerja Dosen`, serta tombol `Rincian Nilai per Butir` dipusatkan di tab *Mata Kuliah Diajar*.
 
-- [ ] **13. Teks nama matkul/dosen di kartu `Pengisian EDOM` bisa menabrak badge status, & kolom `"Aksi"` di `Dashboard` Mahasiswa tidak tampak seperti tombol**
-  - **File:** `WinFormsApp1/pengisianEdom.vb` (baris 122–214), `WinFormsApp1/Dashboard.vb` (baris 303–321), `WinFormsApp1/Dashboard.Designer.vb` (baris 348–354)
-  - **Detail:** Di `Pengisian EDOM`, `lblNama` & `lblMatkul` tidak dibatasi lebarnya (`MaximumSize`) sehingga menabrak `lblStatus` saat nama dosen/matkul panjang di window sempit. Di `Dashboard` Mahasiswa, kolom `Aksi` (`"Isi Evaluasi"`) adalah sel teks biasa dan klik hanya merespons di kolom ke-4.
+- [x] **13. Teks nama matkul/dosen di kartu `Pengisian EDOM` bisa menabrak badge status, & kolom `"Aksi"` di `Dashboard` Mahasiswa tidak tampak seperti tombol**
+  - **File:** `WinFormsApp1/pengisianEdom.vb`, `WinFormsApp1/Dashboard.vb`, `WinFormsApp1/Dashboard.Designer.vb`
+  - **Status Fix:** Di `pengisianEdom.vb` ditambahkan `LayoutDosenCard` & `ComputeCardWidth` yang membatasi lebar teks `lblNama` & `lblMatkul` dengan jarak aman `≥ 20px` dari `lblStatus`, membungkus multi-baris otomatis (*word-wrap*) sambil menyesuaikan tinggi kartu dan posisi vertikal badge/tombol saat load maupun resize (termasuk mematikan scrollbar horizontal dan berbagi font GDI agar tidak bocor). Di `Dashboard.vb` & `Dashboard.Designer.vb`, proporsi 4 kolom tabel diseimbangkan, kolom `Status Evaluasi` diberi warna amber tegas, kolom `Aksi` digambar sebagai tombol pill hijau `#1E3B33` (`CellPainting`) dengan efek hover `#2E5248` dan kursor tangan (`Cursors.Hand`), serta klik di seluruh kolom baris langsung membuka `FormEvaluasiEdom`.
 
-- [ ] **14. Menutup `FormEvaluasiEdom` (`Batal` / `X` / `Esc`) langsung membuang jawaban tanpa konfirmasi**
-  - **File:** `WinFormsApp1/FormEvaluasiEdom.vb` (baris 349–352), `WinFormsApp1/FormEvaluasiEdom.Designer.vb` (baris 183)
-  - **Detail:** Jika mahasiswa/presenter tidak sengaja menekan `Esc` atau klik `Batal` saat sudah mengisi sebagian dari 27 butir, semua input langsung hilang tanpa dialog konfirmasi.
+- [x] **14. Menutup `FormEvaluasiEdom` (`Batal` / `X` / `Esc`) langsung membuang jawaban tanpa konfirmasi**
+  - **File:** `WinFormsApp1/FormEvaluasiEdom.vb`
+  - **Status Fix:** Ditambahkan perbandingan snapshot awal (`_jawabanAwal`, `_saranAwal`) melalui `AdaPerubahanBelumDisimpan()` serta penjaga terpadu di `FormEvaluasiEdom_FormClosing` (mencakup `CloseReason.UserClosing` untuk tombol `X`/`Alt+F4` dan `CloseReason.None` untuk `DialogResult.Cancel` dari tombol `Batal`/`Esc`, tanpa memicu konfirmasi ganda, dengan default tombol `No`/`Tidak` agar tidak sengaja tertutup). Jika belum ada perubahan (termasuk saat membuka *Lihat / Ubah Evaluasi* tanpa mengedit atau saat perubahan dikembalikan ke nilai awal) atau saat simpan berhasil (`_tersimpan = True`), form langsung tertutup mulus tanpa dialog; selama proses simpan berlangsung (`_sedangMenyimpan = True`), penutupan sementara dicegah.
 
 - [ ] **15. Inkonsistensi skala & label metrik di Portal Dosen**
   - **File:** `WinFormsApp1/dashboard_dosen.Designer.vb` (baris 617–763), `WinFormsApp1/FormRincianButir.vb` (baris 213–219), `WinFormsApp1/DatabaseHelper.vb`
   - **Detail:** 4 skor kompetensi (skala 1–5) tampil tanpa keterangan `/ 5.00` di samping Indeks Kinerja `/ 100`. Predikat Fuzzy memakai 3 level (*Baik, Cukup, Kurang*) sedangkan *Rincian per Butir* memakai 4 level (*Sangat Baik, Baik, Cukup, Perlu Evaluasi*). Kartu `TOTAL MAHASISWA` menjumlahkan per MK (jika 1 dosen mengajar 2 MK di kelas 5 orang, tertulis `10`).
 
-- [ ] **16. Fallback login hardcoded (`admin`) tetap lolos walau MySQL mati** *(Sebagian)*
-  - **File:** `WinFormsApp1/DatabaseHelper.vb` (baris 1503–1515)
-  - **Detail:** Fallback hardcoded `"dosen"` sudah dihapus (Pak Asep wajib lewat DB menggunakan NIP `198410282019031005`), namun fallback hardcoded `"admin"`/`"admin123"` masih lolos saat DB mati.
+- [x] **16. Fallback login hardcoded (`admin`) tetap lolos walau MySQL mati**
+  - **File:** `WinFormsApp1/DatabaseHelper.vb`
+  - **Status Fix:** Seluruh fallback login hardcoded (`admin`/`admin123`) dihapus dari `DatabaseHelper.Login` sehingga semua role (`admin`, `dosen`, `mahasiswa`) wajib terautentikasi melalui tabel `users` di MySQL. `DescribeError` diperbarui menangani kode koneksi gagal (`0, 1042, 2002, 2003, 2006, 2013` / *"Unable to connect"*) agar langsung menampilkan pesan ramah *"Database tidak bisa dihubungi. Pastikan MySQL di Laragon sudah berjalan, lalu coba lagi."* di halaman Login. `ResolveConnectionString` juga hanya meng-cache connection string yang berhasil tersambung sehingga saat MySQL dinyalakan kembali, login langsung pulih tanpa restart aplikasi; dan `EnsureAccount` tidak membuat ulang akun `admin` bawaan bila sudah ada akun admin lain di database.
 
 ---
 
@@ -91,9 +91,9 @@
   - **File:** `WinFormsApp1/FormRincianButir.Designer.vb` (baris 266), `WinFormsApp1/FormRincianButir.vb` (baris 115)
   - **Detail:** Teks seperti `"Sangat Baik (>= 4.50) - 27 butir"` terpotong di dalam combobox.
 
-- [ ] **20. Tooltip Grafik Fuzzy tidak membedakan 2 kompetensi dengan skor sama & titik hover aturan aktif tanpa marker visual**
-  - **File:** `WinFormsApp1/FuzzyTsukamotoChartControl.vb` (baris 256–276, 547–566)
-  - **Detail:** Jika 2 kompetensi bernilai identik, garis vertikal bertumpuk dan hover hanya menampilkan tooltip kompetensi pertama. Pada grafik output, area hover aturan (`14x14px`) belum memiliki titik/dot visual sebagai penanda interaktif.
+- [x] **20. Tooltip Grafik Fuzzy tidak membedakan 2 kompetensi dengan skor sama & titik hover aturan aktif tanpa marker visual**
+  - **File:** `WinFormsApp1/FuzzyTsukamotoChartControl.vb`, `WinFormsApp1/dashboard_dosen.Designer.vb`
+  - **Status Fix:** Kompetensi dengan skor/posisi X identik pada grafik input kini dikelompokkan sehingga garis vertikal tiap kompetensi tampil berdampingan (*ribbon* multi-warna yang tetap jelas hingga tepi `1.00`/`5.00`) dan *hover* pada garis maupun *tag pill* (`Ped`/`Prof`/`Kep`/`Sos`) menampilkan seluruh kompetensi yang berada di titik tersebut secara bersamaan (termasuk dukungan 4 kompetensi identik). Pada grafik output, setiap titik aturan aktif kini digambar dengan dot marker visual (lingkaran warna + halo putih + efek sorot & garis siku tegas saat *hover*, lengkap dengan legenda `Titik aturan aktif` serta penghindaran otomatis badge `Z` agar tidak menutup dot), kursor berubah menjadi `Cursors.Hand`, margin kanan legenda diperlebar agar teks `Baik` tidak terpotong di lebar `1100px`, dan `UseMnemonic = False` diterapkan pada `lblFuzzyTitle` & `lblFeedbackTitle` agar karakter `&` tampil utuh.
 
 - [ ] **21. Ringkasan `Progres EDOM` tidak mengikuti filter, tabel `Butir Pertanyaan` bisa di-sort, dan input pertanyaan menerima `Enter`**
   - **File:** `WinFormsApp1/AdminDashboard.vb` (baris 183–184), `WinFormsApp1/AdminDashboard.Designer.vb` (baris 1175–1310)
