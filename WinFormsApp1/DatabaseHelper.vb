@@ -1605,27 +1605,30 @@ Public Module DatabaseHelper
     Public Function GetRingkasanProgres(Optional periode As String = PeriodeGanjilDefault) As RingkasanProgres
         Dim cleanPeriode As String = If(String.IsNullOrWhiteSpace(periode), PeriodeGanjilDefault, periode.Trim())
 
-        Const totalQuery As String =
-            "SELECT COUNT(*) FROM users WHERE role = 'mahasiswa'"
-
-        Const selesaiQuery As String =
-            "SELECT COUNT(*) FROM users u " &
-            "WHERE u.role = 'mahasiswa' " &
-            "  AND (SELECT COUNT(*) FROM mata_kuliah mk " &
+        Const perProdiMhsQuery As String =
+            "SELECT " &
+            "  UPPER(SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'), ' ', 1), '-', 1)) AS prodi, " &
+            "  COUNT(*) AS total_mhs, " &
+            "  SUM(CASE WHEN " &
+            "      (SELECT COUNT(*) FROM mata_kuliah mk " &
             "       WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
             "         AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
             "         AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'))) > 0 " &
-            "  AND (SELECT COUNT(DISTINCT p.mata_kuliah_id) " &
-            "       FROM edom_pengisian p " &
-            "       JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
-            "       WHERE LOWER(TRIM(p.username)) = LOWER(TRIM(u.username)) " &
-            "         AND NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
-            "         AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
-            "         AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'))) " &
-            "      >= (SELECT COUNT(*) FROM mata_kuliah mk " &
-            "          WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
-            "            AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
-            "            AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C')))"
+            "      AND (SELECT COUNT(DISTINCT p.mata_kuliah_id) " &
+            "           FROM edom_pengisian p " &
+            "           JOIN mata_kuliah mk ON mk.id = p.mata_kuliah_id " &
+            "           WHERE LOWER(TRIM(p.username)) = LOWER(TRIM(u.username)) " &
+            "             AND NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "             AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
+            "             AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'))) " &
+            "          >= (SELECT COUNT(*) FROM mata_kuliah mk " &
+            "              WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
+            "                AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
+            "                AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'))) " &
+            "  THEN 1 ELSE 0 END) AS selesai_mhs " &
+            "FROM users u " &
+            "WHERE u.role = 'mahasiswa' " &
+            "GROUP BY UPPER(SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C'), ' ', 1), '-', 1))"
 
         Const mhsPerKelasQuery As String =
             "SELECT COALESCE(NULLIF(TRIM(kelas), ''), 'TI 3C') AS kelas, COUNT(*) AS jumlah " &
@@ -1652,21 +1655,31 @@ Public Module DatabaseHelper
             EnsureSchema(connection)
 
             Try
-                Using command As New MySqlCommand(totalQuery, connection)
-                    ringkasan.TotalMahasiswa = Convert.ToInt32(command.ExecuteScalar())
-                End Using
-            Catch
-                Using command As New MySqlCommand("SELECT COUNT(*) FROM users WHERE username <> 'admin'", connection)
-                    ringkasan.TotalMahasiswa = Convert.ToInt32(command.ExecuteScalar())
-                End Using
-            End Try
-
-            Try
-                Using command As New MySqlCommand(selesaiQuery, connection)
+                Using command As New MySqlCommand(perProdiMhsQuery, connection)
                     command.Parameters.AddWithValue("@periode", cleanPeriode)
-                    ringkasan.MahasiswaSelesai = Convert.ToInt32(command.ExecuteScalar())
+                    Using reader As MySqlDataReader = command.ExecuteReader()
+                        While reader.Read()
+                            Dim prodiKode As String = If(reader.IsDBNull(reader.GetOrdinal("prodi")), "TI", reader.GetString("prodi").Trim().ToUpperInvariant())
+                            Dim totalProdi As Integer = Convert.ToInt32(reader("total_mhs"))
+                            Dim selesaiProdi As Integer = If(reader.IsDBNull(reader.GetOrdinal("selesai_mhs")), 0, Convert.ToInt32(reader("selesai_mhs")))
+
+                            ringkasan.PerProdi(prodiKode) = New ProgresProdiSummary With {
+                                .TotalMahasiswa = totalProdi,
+                                .MahasiswaSelesai = selesaiProdi
+                            }
+                            ringkasan.TotalMahasiswa += totalProdi
+                            ringkasan.MahasiswaSelesai += selesaiProdi
+                        End While
+                    End Using
                 End Using
             Catch
+                Try
+                    Using command As New MySqlCommand("SELECT COUNT(*) FROM users WHERE username <> 'admin'", connection)
+                        ringkasan.TotalMahasiswa = Convert.ToInt32(command.ExecuteScalar())
+                    End Using
+                Catch
+                    ringkasan.TotalMahasiswa = 0
+                End Try
                 ringkasan.MahasiswaSelesai = 0
             End Try
 
@@ -3733,7 +3746,14 @@ Public Module DatabaseHelper
     End Function
 
     Private Function ValidasiTeksPertanyaan(pertanyaan As String) As String
-        Dim teks As String = If(pertanyaan, "").Trim()
+        Dim teks As String = If(pertanyaan, "") _
+            .Replace(vbCrLf, " ") _
+            .Replace(vbCr, " ") _
+            .Replace(vbLf, " ") _
+            .Trim()
+        While teks.Contains("  ")
+            teks = teks.Replace("  ", " ")
+        End While
         If teks.Length = 0 Then
             Throw New ArgumentException("Teks pertanyaan belum diisi.")
         End If
@@ -3885,9 +3905,15 @@ Public Class ProgresMataKuliah
     Public Property TotalMahasiswaKelas As Integer
 End Class
 
+Public Class ProgresProdiSummary
+    Public Property TotalMahasiswa As Integer
+    Public Property MahasiswaSelesai As Integer
+End Class
+
 Public Class RingkasanProgres
     Public Property TotalMahasiswa As Integer
     Public Property MahasiswaSelesai As Integer
+    Public Property PerProdi As New Dictionary(Of String, ProgresProdiSummary)(StringComparer.OrdinalIgnoreCase)
     Public Property PerMataKuliah As New List(Of ProgresMataKuliah)
 End Class
 

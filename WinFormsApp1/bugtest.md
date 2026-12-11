@@ -478,7 +478,7 @@
 ---
 
 ### Bug #21 - Ringkasan `Progres EDOM` tidak mengikuti filter, tabel `Butir Pertanyaan` bisa di-sort, & input pertanyaan menerima `Enter`
-- [ ] Test Sebelum Fix | [ ] Test Sesudah Fix *(Status di `bugs.md`: Belum diperbaiki)*
+- [ ] Test Sebelum Fix | [x] Test Sesudah Fix *(Status di `bugs.md`: Sudah diperbaiki)*
 
 **Skenario Sebelum Diperbaiki:**
 - Di menu **Progres EDOM** Admin, angka ringkasan mahasiswa selesai tetap menampilkan total global seluruh prodi meskipun dropdown **Program Studi** diubah (mis. ke `TI` atau `TMD`).

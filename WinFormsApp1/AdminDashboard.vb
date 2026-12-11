@@ -22,6 +22,7 @@ Public Class AdminDashboard
     Private populatingGrids As Boolean
     Private updatingKelolaLayout As Boolean
     Private updatingAkunForm As Boolean
+    Private sanitizingPertanyaanText As Boolean
     Private selectedDosenId As Integer?
     Private selectedMkId As Integer?
     Private selectedAkun As AkunAdminItem
@@ -65,6 +66,10 @@ Public Class AdminDashboard
         dgvRekapSkor.DefaultCellStyle.Font = New Font("Segoe UI", 9.5F)
 
         ' Teks pertanyaan bisa panjang, jadi baris tabel dibuat menyesuaikan tinggi teks.
+        ' Sorting kolom dinonaktifkan agar urutan nomor instrumen (1..N aktif diikuti nonaktif) selalu konsisten.
+        For Each col As DataGridViewColumn In dgvPertanyaan.Columns
+            col.SortMode = DataGridViewColumnSortMode.NotSortable
+        Next
         colQTeks.DefaultCellStyle.WrapMode = DataGridViewTriState.True
         dgvPertanyaan.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells
         dgvPertanyaan.DefaultCellStyle.Padding = New Padding(10, 8, 6, 8)
@@ -339,18 +344,40 @@ Public Class AdminDashboard
             Return
         End If
 
-        Dim total As Integer = ringkasan.TotalMahasiswa
-
-        If total = 0 Then
-            lblProgresSummary.Text = "Belum ada akun mahasiswa, jadi persentase belum bisa dihitung."
-        Else
-            lblProgresSummary.Text =
-                $"{ringkasan.MahasiswaSelesai} dari {total} mahasiswa sudah menyelesaikan semua evaluasi di kelasnya."
-        End If
-
         Dim selectedProdi As String = If(cmbFilterProdi.SelectedItem?.ToString(), "Semua Prodi")
         Dim filterByProdi As Boolean = Not String.IsNullOrWhiteSpace(selectedProdi) AndAlso
             Not String.Equals(selectedProdi, "Semua Prodi", StringComparison.OrdinalIgnoreCase)
+
+        Dim total As Integer
+        Dim selesai As Integer
+        If filterByProdi Then
+            Dim prodiSummary As ProgresProdiSummary = Nothing
+            If ringkasan.PerProdi IsNot Nothing AndAlso ringkasan.PerProdi.TryGetValue(selectedProdi, prodiSummary) Then
+                total = prodiSummary.TotalMahasiswa
+                selesai = prodiSummary.MahasiswaSelesai
+            Else
+                total = 0
+                selesai = 0
+            End If
+
+            If total = 0 Then
+                lblProgresSummary.Text = $"Belum ada akun mahasiswa pada Prodi {selectedProdi}."
+            Else
+                lblProgresSummary.Text =
+                    $"{selesai} dari {total} mahasiswa Prodi {selectedProdi} sudah menyelesaikan semua evaluasi di kelasnya."
+            End If
+        Else
+            total = ringkasan.TotalMahasiswa
+            selesai = ringkasan.MahasiswaSelesai
+
+            If total = 0 Then
+                lblProgresSummary.Text = "Belum ada akun mahasiswa, jadi persentase belum bisa dihitung."
+            Else
+                lblProgresSummary.Text =
+                    $"{selesai} dari {total} mahasiswa sudah menyelesaikan semua evaluasi di kelasnya."
+            End If
+        End If
+
         Dim dosenQuery As String = txtSearchDosen.Text.Trim()
         Dim matkulQuery As String = txtSearchMatkul.Text.Trim()
 
@@ -1619,8 +1646,9 @@ Public Class AdminDashboard
         dgvPertanyaan.Rows.Clear()
 
         For Each item As PertanyaanAdminItem In items
+            Dim nomorTampil As String = If(item.Aktif, item.Nomor.ToString(), "-")
             Dim rowIndex As Integer = dgvPertanyaan.Rows.Add(
-                item.Nomor,
+                nomorTampil,
                 DatabaseHelper.JudulKompetensi(item.Kompetensi),
                 item.Pertanyaan,
                 If(item.Aktif, "Aktif", "Nonaktif"),
@@ -1678,12 +1706,40 @@ Public Class AdminDashboard
         btnPHapus.Enabled = item.JumlahJawaban = 0
 
         If item.JumlahJawaban > 0 Then
+            Dim labelButir As String = If(item.Aktif, $"Butir no. {item.Nomor}", "Butir nonaktif ini")
+            Dim arahanStatus As String = If(
+                item.Aktif,
+                "Hilangkan centang Aktif lalu Simpan untuk menyembunyikannya.",
+                "Centang Aktif lalu Simpan jika ingin mengaktifkannya kembali.")
             SetPesanPertanyaan(
-                $"Butir no. {item.Nomor} sudah dijawab {item.JumlahJawaban} kali, jadi tidak bisa dihapus. " &
-                "Hilangkan centang Aktif lalu Simpan untuk menyembunyikannya.", MutedColor)
+                $"{labelButir} sudah dijawab {item.JumlahJawaban} kali, jadi tidak bisa dihapus. {arahanStatus}",
+                MutedColor)
         Else
             SetPesanPertanyaan("", MutedColor)
         End If
+    End Sub
+
+    Private Sub txtPTeks_KeyDown(sender As Object, e As KeyEventArgs) Handles txtPTeks.KeyDown
+        If e.KeyCode = Keys.Enter Then
+            e.SuppressKeyPress = True
+            e.Handled = True
+        End If
+    End Sub
+
+    Private Sub txtPTeks_TextChanged(sender As Object, e As EventArgs) Handles txtPTeks.TextChanged
+        If sanitizingPertanyaanText Then Return
+        Dim raw As String = txtPTeks.Text
+        If raw.IndexOf(ControlChars.Cr) < 0 AndAlso raw.IndexOf(ControlChars.Lf) < 0 Then Return
+
+        sanitizingPertanyaanText = True
+        Try
+            Dim selStart As Integer = txtPTeks.SelectionStart
+            Dim cleaned As String = raw.Replace(vbCrLf, " ").Replace(vbCr, " ").Replace(vbLf, " ")
+            txtPTeks.Text = cleaned
+            txtPTeks.SelectionStart = Math.Min(selStart, cleaned.Length)
+        Finally
+            sanitizingPertanyaanText = False
+        End Try
     End Sub
 
     Private Async Sub btnPTambah_Click(sender As Object, e As EventArgs) Handles btnPTambah.Click
@@ -1739,8 +1795,9 @@ Public Class AdminDashboard
     Private Async Sub btnPHapus_Click(sender As Object, e As EventArgs) Handles btnPHapus.Click
         If selectedPertanyaan Is Nothing Then Return
 
+        Dim judulHapus As String = If(selectedPertanyaan.Aktif, $"Hapus butir no. {selectedPertanyaan.Nomor}?", "Hapus butir nonaktif ini?")
         Dim confirm As DialogResult = MessageBox.Show(
-            $"Hapus butir no. {selectedPertanyaan.Nomor}?" & Environment.NewLine & Environment.NewLine &
+            judulHapus & Environment.NewLine & Environment.NewLine &
             selectedPertanyaan.Pertanyaan,
             "Hapus Butir Pertanyaan",
             MessageBoxButtons.YesNo,

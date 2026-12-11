@@ -677,7 +677,7 @@ Partial Class AdminDashboard
         pnlProgresHeader.Dock = DockStyle.Top
         pnlProgresHeader.Location = New Point(32, 24)
         pnlProgresHeader.Name = "pnlProgresHeader"
-        pnlProgresHeader.Size = New Size(902, 110)
+        pnlProgresHeader.Size = New Size(902, 114)
         pnlProgresHeader.TabIndex = 0
         ' 
         ' lblLastUpdated
@@ -710,12 +710,12 @@ Partial Class AdminDashboard
         ' 
         ' lblProgresSummary
         ' 
-        lblProgresSummary.AutoSize = True
+        lblProgresSummary.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
         lblProgresSummary.Font = New Font("Segoe UI", 11.0F)
         lblProgresSummary.ForeColor = Color.FromArgb(CByte(52), CByte(58), CByte(64))
         lblProgresSummary.Location = New Point(2, 56)
         lblProgresSummary.Name = "lblProgresSummary"
-        lblProgresSummary.Size = New Size(136, 25)
+        lblProgresSummary.Size = New Size(680, 56)
         lblProgresSummary.TabIndex = 1
         lblProgresSummary.Text = "Memuat data..."
         ' 
@@ -1409,6 +1409,7 @@ Partial Class AdminDashboard
         colQNomor.MinimumWidth = 6
         colQNomor.Name = "colQNomor"
         colQNomor.ReadOnly = True
+        colQNomor.SortMode = DataGridViewColumnSortMode.NotSortable
         colQNomor.Width = 125
         ' 
         ' colQKompetensi
@@ -1418,6 +1419,7 @@ Partial Class AdminDashboard
         colQKompetensi.MinimumWidth = 6
         colQKompetensi.Name = "colQKompetensi"
         colQKompetensi.ReadOnly = True
+        colQKompetensi.SortMode = DataGridViewColumnSortMode.NotSortable
         colQKompetensi.Width = 125
         ' 
         ' colQTeks
@@ -1427,6 +1429,7 @@ Partial Class AdminDashboard
         colQTeks.MinimumWidth = 6
         colQTeks.Name = "colQTeks"
         colQTeks.ReadOnly = True
+        colQTeks.SortMode = DataGridViewColumnSortMode.NotSortable
         colQTeks.Width = 125
         ' 
         ' colQStatus
@@ -1436,6 +1439,7 @@ Partial Class AdminDashboard
         colQStatus.MinimumWidth = 6
         colQStatus.Name = "colQStatus"
         colQStatus.ReadOnly = True
+        colQStatus.SortMode = DataGridViewColumnSortMode.NotSortable
         colQStatus.Width = 125
         ' 
         ' colQJawaban
@@ -1445,6 +1449,7 @@ Partial Class AdminDashboard
         colQJawaban.MinimumWidth = 6
         colQJawaban.Name = "colQJawaban"
         colQJawaban.ReadOnly = True
+        colQJawaban.SortMode = DataGridViewColumnSortMode.NotSortable
         colQJawaban.Width = 125
         ' 
         ' pnlPertanyaanForm
