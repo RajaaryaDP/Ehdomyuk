@@ -640,7 +640,7 @@ Partial Class AdminDashboard
         ' colDNidn
         ' 
         colDNidn.FillWeight = 35.0F
-        colDNidn.HeaderText = "NIDN"
+        colDNidn.HeaderText = "NIP"
         colDNidn.MinimumWidth = 6
         colDNidn.Name = "colDNidn"
         colDNidn.ReadOnly = True
@@ -740,7 +740,7 @@ Partial Class AdminDashboard
         lblDosenNidn.Name = "lblDosenNidn"
         lblDosenNidn.Size = New Size(113, 20)
         lblDosenNidn.TabIndex = 2
-        lblDosenNidn.Text = "NIDN (opsional)"
+        lblDosenNidn.Text = "NIP (opsional)"
         ' 
         ' txtDosenNama
         ' 

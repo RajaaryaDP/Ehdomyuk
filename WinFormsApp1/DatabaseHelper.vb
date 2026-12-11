@@ -349,6 +349,7 @@ Public Module DatabaseHelper
             EnsureMahasiswaAccount(connection, "2507411026", "Deni Dwi Prasetya", "12345", "TI 3C")
             EnsureMahasiswaAccount(connection, "2507411023", "Faadhila Ravid Baladewa", "12345", "TI 3C")
             EnsureMahasiswaAccount(connection, "2507411029", "Raja Arya Darma Putra", "12345", "TI 3C")
+            EnsureMahasiswaKelasLainAccounts(connection)
 
             Using cmd As New MySqlCommand(
                 "UPDATE users SET kelas = 'TI 3C' WHERE role = 'mahasiswa' AND (kelas IS NULL OR TRIM(kelas) = '')",
@@ -631,10 +632,6 @@ Public Module DatabaseHelper
             EnsureDosenAccount(connection, d.Nip, "dosen123", RoleDosen, dosenId, d.NamaLengkap)
         Next
 
-        If asepId > 0 Then
-            EnsureDosenAccount(connection, "dosen", "dosen123", RoleDosen, asepId, "Asep Taufik Muharram, S.Kom., M.Kom.")
-        End If
-
         Return asepId
     End Function
 
@@ -689,6 +686,38 @@ Public Module DatabaseHelper
         End If
     End Sub
 
+    Private Sub EnsureMahasiswaKelasLainAccounts(connection As MySqlConnection)
+        ' Bersihkan baris users duplikat jika tabel users lama belum memiliki UNIQUE KEY pada username
+        Using cleanupCmd As New MySqlCommand(
+            "DELETE u1 FROM users u1 " &
+            "INNER JOIN users u2 ON LOWER(TRIM(u1.username)) = LOWER(TRIM(u2.username)) AND u1.id > u2.id",
+            connection)
+            cleanupCmd.ExecuteNonQuery()
+        End Using
+
+        Const sql As String =
+            "INSERT INTO users (username, nama, password, role, kelas, dosen_id) " &
+            "SELECT k.uname, k.nama_mhs, '12345', 'mahasiswa', k.kelas, NULL " &
+            "FROM (" &
+            "  SELECT " &
+            "    CONCAT('mahasiswa', LOWER(REPLACE(TRIM(mk.kelas), ' ', ''))) AS uname, " &
+            "    CONCAT('mahasiswa ', LOWER(TRIM(mk.kelas))) AS nama_mhs, " &
+            "    MIN(TRIM(mk.kelas)) AS kelas " &
+            "  FROM mata_kuliah mk " &
+            "  WHERE mk.kelas IS NOT NULL " &
+            "    AND TRIM(mk.kelas) <> '' " &
+            "    AND UPPER(TRIM(mk.kelas)) <> 'TI 3C' " &
+            "  GROUP BY LOWER(REPLACE(TRIM(mk.kelas), ' ', ''))" &
+            ") AS k " &
+            "WHERE NOT EXISTS (" &
+            "  SELECT 1 FROM users u WHERE LOWER(TRIM(u.username)) = LOWER(TRIM(k.uname))" &
+            ")"
+
+        Using cmd As New MySqlCommand(sql, connection)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
     Private Sub CleanupLegacySeedUsers(connection As MySqlConnection)
         Dim legacyMahasiswa As String() = {
             "2507411001", "2507411002", "2507411003", "2507411004", "2507411005",
@@ -707,7 +736,7 @@ Public Module DatabaseHelper
             End Using
         Next
 
-        Dim legacyDosenUsers As String() = {"0012038501", "0015078802", "0021098603", "0005118004"}
+        Dim legacyDosenUsers As String() = {"dosen", "0012038501", "0015078802", "0021098603", "0005118004"}
         For Each u In legacyDosenUsers
             Using cmd As New MySqlCommand("DELETE FROM users WHERE username = @u AND role = 'dosen'", connection)
                 cmd.Parameters.AddWithValue("@u", u)
@@ -1483,19 +1512,6 @@ Public Module DatabaseHelper
             Return RoleAdmin
         End If
 
-        ' Built-in dosen credentials fallback (1 akun dosen)
-        If String.Equals(username, "dosen", StringComparison.OrdinalIgnoreCase) AndAlso
-           password = "dosen123" Then
-            Try
-                Using conn As New MySqlConnection(ConnectionString)
-                    conn.Open()
-                    EnsureSchema(conn)
-                End Using
-            Catch
-            End Try
-            Return RoleDosen
-        End If
-
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
             EnsureSchema(connection)
@@ -1560,7 +1576,7 @@ Public Module DatabaseHelper
                 Case 1451, 1217
                     Return "Data ini masih memiliki relasi aktif di database dan tidak dapat dihapus."
                 Case 1062
-                    Return "Data dengan identitas tersebut (NIM/NIDN/Username) sudah ada di database (duplikat)."
+                    Return "Data dengan identitas tersebut (NIM/NIP/Username) sudah ada di database (duplikat)."
                 Case Else
                     Return $"Kesalahan database (kode {sqlEx.Number}): {sqlEx.Message}"
             End Select
@@ -2579,14 +2595,17 @@ Public Module DatabaseHelper
             "  p.saran " &
             "FROM dosen d " &
             "JOIN mata_kuliah mk ON mk.dosen_id = d.id " &
-            "LEFT JOIN users u ON LOWER(TRIM(u.username)) = LOWER(TRIM(@username)) " &
             "LEFT JOIN edom_pengisian p ON p.mata_kuliah_id = mk.id AND LOWER(TRIM(p.username)) = LOWER(TRIM(@username)) " &
             "WHERE NULLIF(TRIM(mk.kelas), '') IS NOT NULL " &
             "  AND COALESCE(NULLIF(TRIM(mk.periode), ''), '2026/2027 Ganjil') = @periode " &
-            "  AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(NULLIF(TRIM(u.kelas), ''), 'TI 3C')) " &
+            "  AND LOWER(TRIM(mk.kelas)) = LOWER(COALESCE(" &
+            "      (SELECT NULLIF(TRIM(u.kelas), '') FROM users u WHERE LOWER(TRIM(u.username)) = LOWER(TRIM(@username)) ORDER BY u.id ASC LIMIT 1)," &
+            "      'TI 3C')) " &
+            "GROUP BY mk.id, d.id, d.nama, d.nidn, mk.nama, mk.ruang, p.id, p.nilai_rata_rata, p.skor_pedagogik, p.skor_profesional, p.skor_kepribadian, p.skor_sosial, p.diisi_pada, p.saran " &
             "ORDER BY mk.nama ASC, d.nama ASC"
 
         Dim items As New List(Of EdomMahasiswaItem)
+        Dim seenCourses As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
 
         Using connection As New MySqlConnection(ConnectionString)
             connection.Open()
@@ -2622,7 +2641,10 @@ Public Module DatabaseHelper
                             item.Saran = If(reader.IsDBNull(reader.GetOrdinal("saran")), "", reader.GetString("saran"))
                         End If
 
-                        items.Add(item)
+                        Dim dedupKey As String = $"{If(item.MataKuliahNama, "").Trim()}|{If(item.DosenNama, "").Trim()}"
+                        If seenCourses.Add(dedupKey) Then
+                            items.Add(item)
+                        End If
                     End While
                 End Using
             End Using

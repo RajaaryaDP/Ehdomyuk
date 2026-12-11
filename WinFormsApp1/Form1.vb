@@ -566,20 +566,6 @@ Public Class Form1
         txtPassword.UseSystemPasswordChar = Not chkShowPassword.Checked
     End Sub
 
-    Private Sub lnkForgotPassword_LinkClicked(
-        sender As Object,
-        e As LinkLabelLinkClickedEventArgs
-    ) Handles lnkForgotPassword.LinkClicked
-
-        HideSavedAccountsDropdown()
-        MessageBox.Show(
-            "Fitur pemulihan password belum tersedia. Silakan hubungi bagian akademik program studi.",
-            "Lupa Password",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information
-        )
-    End Sub
-
     Private Async Sub btnLogin_Click(sender As Object, e As EventArgs) Handles btnLogin.Click
         HideSavedAccountsDropdown()
         ClearError()

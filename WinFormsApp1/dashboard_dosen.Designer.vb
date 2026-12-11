@@ -298,7 +298,7 @@ Partial Class dashboard_dosen
         lblDosenNidn.Name = "lblDosenNidn"
         lblDosenNidn.Size = New Size(59, 20)
         lblDosenNidn.TabIndex = 4
-        lblDosenNidn.Text = "NIDN: -"
+        lblDosenNidn.Text = "NIP: -"
         ' 
         ' btnMenuStatistik
         ' 

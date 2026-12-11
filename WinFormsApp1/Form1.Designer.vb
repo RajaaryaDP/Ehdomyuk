@@ -33,7 +33,6 @@ Partial Class Form1
     Friend WithEvents txtPassword As TextBox
     Friend WithEvents chkShowPassword As CheckBox
     Friend WithEvents chkIngatSaya As CheckBox
-    Friend WithEvents lnkForgotPassword As LinkLabel
     Friend WithEvents lblError As Label
     Friend WithEvents btnLogin As Button
 
@@ -56,7 +55,6 @@ Partial Class Form1
         pnlPasswordBox = New Panel()
         txtPassword = New TextBox()
         chkShowPassword = New CheckBox()
-        lnkForgotPassword = New LinkLabel()
         lblError = New Label()
         btnLogin = New Button()
         pnlLeft.SuspendLayout()
@@ -143,7 +141,6 @@ Partial Class Form1
         pnlLogin.Controls.Add(lblPassword)
         pnlLogin.Controls.Add(pnlPasswordBox)
         pnlLogin.Controls.Add(chkShowPassword)
-        pnlLogin.Controls.Add(lnkForgotPassword)
         pnlLogin.Controls.Add(lblError)
         pnlLogin.Controls.Add(btnLogin)
         pnlLogin.Dock = DockStyle.Fill
@@ -269,25 +266,12 @@ Partial Class Form1
         chkIngatSaya.Cursor = Cursors.Hand
         chkIngatSaya.Font = New Font("Segoe UI", 9.5F)
         chkIngatSaya.ForeColor = Color.FromArgb(CByte(84), CByte(90), CByte(86))
-        chkIngatSaya.Location = New Point(268, 452)
+        chkIngatSaya.Location = New Point(445, 452)
         chkIngatSaya.Name = "chkIngatSaya"
         chkIngatSaya.Size = New Size(98, 25)
         chkIngatSaya.TabIndex = 3
         chkIngatSaya.Text = "Ingat saya"
         chkIngatSaya.UseVisualStyleBackColor = True
-        ' 
-        ' lnkForgotPassword
-        ' 
-        lnkForgotPassword.ActiveLinkColor = Color.FromArgb(CByte(14), CByte(31), CByte(27))
-        lnkForgotPassword.AutoSize = True
-        lnkForgotPassword.Font = New Font("Segoe UI", 9.5F)
-        lnkForgotPassword.LinkColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        lnkForgotPassword.Location = New Point(421, 454)
-        lnkForgotPassword.Name = "lnkForgotPassword"
-        lnkForgotPassword.Size = New Size(122, 21)
-        lnkForgotPassword.TabIndex = 4
-        lnkForgotPassword.TabStop = True
-        lnkForgotPassword.Text = "Lupa password?"
         ' 
         ' lblError
         ' 

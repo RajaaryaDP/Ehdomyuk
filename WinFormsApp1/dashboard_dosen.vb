@@ -46,7 +46,7 @@ Public Class dashboard_dosen
 
     Private Async Sub dashboard_dosen_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         If String.IsNullOrWhiteSpace(Username) Then
-            Username = "dosen"
+            Username = "198410282019031005"
         End If
 
         Await LoadDashboardAsync()
@@ -67,7 +67,7 @@ Public Class dashboard_dosen
             End If
 
             lblDosenName.Text = currentDosen.Nama
-            lblDosenNidn.Text = If(String.IsNullOrWhiteSpace(currentDosen.Nidn), "NIDN: -", $"NIDN: {currentDosen.Nidn}")
+            lblDosenNidn.Text = If(String.IsNullOrWhiteSpace(currentDosen.Nidn), "NIP: -", $"NIP: {currentDosen.Nidn}")
 
             ' 2. Ambil daftar mata kuliah yang diajar oleh dosen ini sesuai periode terpilih
             Dim periodeAktif As String = SelectedPeriode()

@@ -798,6 +798,27 @@ ON DUPLICATE KEY UPDATE
     role = VALUES(role),
     kelas = VALUES(kelas);
 
+-- 1 akun mahasiswa per kelas di luar TI 3C (username: mahasiswa+<kelas tanpa spasi>, nama: mahasiswa <kelas>, password: 12345)
+DELETE u1 FROM users u1
+INNER JOIN users u2 ON LOWER(TRIM(u1.username)) = LOWER(TRIM(u2.username)) AND u1.id > u2.id;
+
+INSERT INTO users (username, nama, password, role, kelas, dosen_id)
+SELECT k.uname, k.nama_mhs, '12345', 'mahasiswa', k.kelas, NULL
+FROM (
+    SELECT
+        CONCAT('mahasiswa', LOWER(REPLACE(TRIM(mk.kelas), ' ', ''))) AS uname,
+        CONCAT('mahasiswa ', LOWER(TRIM(mk.kelas))) AS nama_mhs,
+        MIN(TRIM(mk.kelas)) AS kelas
+    FROM mata_kuliah mk
+    WHERE mk.kelas IS NOT NULL
+      AND TRIM(mk.kelas) <> ''
+      AND UPPER(TRIM(mk.kelas)) <> 'TI 3C'
+    GROUP BY LOWER(REPLACE(TRIM(mk.kelas), ' ', ''))
+) AS k
+WHERE NOT EXISTS (
+    SELECT 1 FROM users u WHERE LOWER(TRIM(u.username)) = LOWER(TRIM(k.uname))
+);
+
 -- Perbarui gelar lengkap pada 10 dosen pengampu kelas TI 3C
 UPDATE dosen SET nama = 'Rizki Elisa Nalawati, S.T., M.T.'     WHERE TRIM(nidn) = '199201302019032018';
 UPDATE dosen SET nama = 'Risna Sari, S.Kom., M.T.I.'           WHERE TRIM(nidn) = '198502272015042001';
@@ -832,15 +853,8 @@ ON DUPLICATE KEY UPDATE
     role = VALUES(role),
     dosen_id = VALUES(dosen_id);
 
--- Akun fallback 'dosen' (terhubung ke Asep Taufik Muharram, S.Kom., M.Kom.)
-INSERT INTO users (username, nama, password, role, kelas, dosen_id)
-SELECT 'dosen', d.nama, 'dosen123', 'dosen', NULL, d.id
-FROM dosen d WHERE TRIM(d.nidn) = '198410282019031005'
-LIMIT 1
-ON DUPLICATE KEY UPDATE
-    nama = VALUES(nama),
-    role = VALUES(role),
-    dosen_id = VALUES(dosen_id);
+-- Hapus akun lama 'dosen' karena login Pak Asep (Asep Taufik Muharram) menggunakan NIP 198410282019031005
+DELETE FROM users WHERE username = 'dosen' AND role = 'dosen';
 
 -- ============================================================================
 -- DATA CONTOH HASIL PENGISIAN EDOM (Sinkron dengan 27 jawaban di edom_jawaban)

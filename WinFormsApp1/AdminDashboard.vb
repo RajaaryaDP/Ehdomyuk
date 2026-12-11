@@ -437,7 +437,7 @@ Public Class AdminDashboard
                 If sqlEx.Number = 1451 OrElse sqlEx.Number = 1217 Then
                     lblDosenError.Text = "Dosen ini masih terhubung dengan data lain di sistem."
                 ElseIf sqlEx.Number = 1062 Then
-                    lblDosenError.Text = "NIDN ini sudah dipakai dosen lain."
+                    lblDosenError.Text = "NIP ini sudah dipakai dosen lain."
                 Else
                     lblDosenError.Text = DatabaseHelper.DescribeError(ex)
                 End If
