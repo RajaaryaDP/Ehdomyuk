@@ -2879,6 +2879,11 @@ Public Module DatabaseHelper
             ).ToList()
 
             stats.TotalMahasiswa = terpilih.Sum(Function(m) m.TotalMahasiswa)
+            stats.JumlahMahasiswaUnik = terpilih _
+                .Select(Function(m) If(m.Kelas, "").Trim()) _
+                .Where(Function(k) k.Length > 0 AndAlso k <> "-") _
+                .Distinct(StringComparer.OrdinalIgnoreCase) _
+                .Sum(Function(k) If(mahasiswaPerKelas.ContainsKey(k), mahasiswaPerKelas(k), 0))
             stats.SudahMengisi = terpilih.Sum(Function(m) m.Sudah)
             stats.BelumMengisi = Math.Max(0, stats.TotalMahasiswa - stats.SudahMengisi)
             stats.Persentase = If(stats.TotalMahasiswa > 0, Math.Round((CDbl(stats.SudahMengisi) / stats.TotalMahasiswa) * 100, 1), 0)
@@ -4039,6 +4044,7 @@ End Class
 
 Public Class DosenEdomStatistik
     Public Property TotalMahasiswa As Integer
+    Public Property JumlahMahasiswaUnik As Integer
     Public Property SudahMengisi As Integer
     Public Property BelumMengisi As Integer
     Public Property Persentase As Double

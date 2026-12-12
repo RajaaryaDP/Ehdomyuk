@@ -134,8 +134,8 @@ Partial Class FormRincianButir
         lblKeterangan.Name = "lblKeterangan"
         lblKeterangan.Size = New Size(800, 44)
         lblKeterangan.TabIndex = 1
-        lblKeterangan.Text = "Skala 1-5. Predikat: >= 4.50 Sangat Baik, >= 3.75 Baik, >= 3.00 Cukup, < 3.00 Perlu Evaluasi. " &
-            "Hanya pengisian dengan formulir per butir yang dihitung."
+        lblKeterangan.Text = "Skala butir 1-5 (selaras 3 tingkat predikat Fuzzy): >= 4.00 Baik, 3.00 - 3.99 Cukup, < 3.00 Kurang. " &
+            "Indeks Kinerja Dosen memakai Fuzzy Tsukamoto skala 0-100 (> 75 Baik, 50 - 75 Cukup, < 50 Kurang)."
         lblKeterangan.TextAlign = ContentAlignment.MiddleLeft
         '
         ' btnTutup
@@ -182,38 +182,43 @@ Partial Class FormRincianButir
         '
         colNo.FillWeight = 7.0F
         colNo.HeaderText = "No."
+        colNo.MinimumWidth = 44
         colNo.Name = "colNo"
         colNo.ReadOnly = True
         colNo.SortMode = DataGridViewColumnSortMode.NotSortable
         '
         ' colButir
         '
-        colButir.FillWeight = 61.0F
+        colButir.FillWeight = 54.0F
         colButir.HeaderText = "Aspek yang Dinilai"
+        colButir.MinimumWidth = 220
         colButir.Name = "colButir"
         colButir.ReadOnly = True
         colButir.SortMode = DataGridViewColumnSortMode.NotSortable
         '
         ' colResponden
         '
-        colResponden.FillWeight = 10.0F
+        colResponden.FillWeight = 12.0F
         colResponden.HeaderText = "Responden"
+        colResponden.MinimumWidth = 92
         colResponden.Name = "colResponden"
         colResponden.ReadOnly = True
         colResponden.SortMode = DataGridViewColumnSortMode.NotSortable
         '
         ' colRataRata
         '
-        colRataRata.FillWeight = 10.0F
-        colRataRata.HeaderText = "Rata-rata"
+        colRataRata.FillWeight = 14.0F
+        colRataRata.HeaderText = "Rata-rata (1-5)"
+        colRataRata.MinimumWidth = 110
         colRataRata.Name = "colRataRata"
         colRataRata.ReadOnly = True
         colRataRata.SortMode = DataGridViewColumnSortMode.NotSortable
         '
         ' colPredikat
         '
-        colPredikat.FillWeight = 12.0F
+        colPredikat.FillWeight = 13.0F
         colPredikat.HeaderText = "Predikat"
+        colPredikat.MinimumWidth = 80
         colPredikat.Name = "colPredikat"
         colPredikat.ReadOnly = True
         colPredikat.SortMode = DataGridViewColumnSortMode.NotSortable

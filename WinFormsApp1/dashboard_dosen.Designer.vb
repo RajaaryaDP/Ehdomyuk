@@ -66,13 +66,21 @@ Partial Class dashboard_dosen
     Friend WithEvents lblPredikatBadge As Label
     Friend WithEvents pnlAspects As TableLayoutPanel
     Friend WithEvents lblPedagogikTitle As Label
+    Friend WithEvents pnlPedVal As Panel
     Friend WithEvents lblPedagogikVal As Label
+    Friend WithEvents lblPedagogikScale As Label
     Friend WithEvents lblProfesionalTitle As Label
+    Friend WithEvents pnlProfVal As Panel
     Friend WithEvents lblProfesionalVal As Label
+    Friend WithEvents lblProfesionalScale As Label
     Friend WithEvents lblKepribadianTitle As Label
+    Friend WithEvents pnlKepVal As Panel
     Friend WithEvents lblKepribadianVal As Label
+    Friend WithEvents lblKepribadianScale As Label
     Friend WithEvents lblSosialTitle As Label
+    Friend WithEvents pnlSosVal As Panel
     Friend WithEvents lblSosialVal As Label
+    Friend WithEvents lblSosialScale As Label
 
     Friend WithEvents pnlFuzzyChartCard As Panel
     Friend WithEvents lblFuzzyTitle As Label
@@ -153,13 +161,21 @@ Partial Class dashboard_dosen
         lblPredikatBadge = New Label()
         pnlAspects = New TableLayoutPanel()
         lblPedagogikTitle = New Label()
+        pnlPedVal = New Panel()
         lblPedagogikVal = New Label()
+        lblPedagogikScale = New Label()
         lblProfesionalTitle = New Label()
+        pnlProfVal = New Panel()
         lblProfesionalVal = New Label()
+        lblProfesionalScale = New Label()
         lblKepribadianTitle = New Label()
+        pnlKepVal = New Panel()
         lblKepribadianVal = New Label()
+        lblKepribadianScale = New Label()
         lblSosialTitle = New Label()
+        pnlSosVal = New Panel()
         lblSosialVal = New Label()
+        lblSosialScale = New Label()
         tblMetricCards = New TableLayoutPanel()
         cardTotal = New Panel()
         lblTotalTitle = New Label()
@@ -217,6 +233,10 @@ Partial Class dashboard_dosen
         pnlFuzzyChartCard.SuspendLayout()
         pnlScoreCard.SuspendLayout()
         pnlAspects.SuspendLayout()
+        pnlPedVal.SuspendLayout()
+        pnlProfVal.SuspendLayout()
+        pnlKepVal.SuspendLayout()
+        pnlSosVal.SuspendLayout()
         tblMetricCards.SuspendLayout()
         cardTotal.SuspendLayout()
         cardSudah.SuspendLayout()
@@ -462,7 +482,7 @@ Partial Class dashboard_dosen
         ' colFSkor
         ' 
         colFSkor.FillWeight = 80.0F
-        colFSkor.HeaderText = "Rata-rata Skor"
+        colFSkor.HeaderText = "Skor (1-5)"
         colFSkor.MinimumWidth = 90
         colFSkor.Name = "colFSkor"
         colFSkor.ReadOnly = True
@@ -657,19 +677,19 @@ Partial Class dashboard_dosen
         pnlAspects.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 25.0F))
         pnlAspects.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 25.0F))
         pnlAspects.Controls.Add(lblPedagogikTitle, 0, 0)
-        pnlAspects.Controls.Add(lblPedagogikVal, 0, 1)
+        pnlAspects.Controls.Add(pnlPedVal, 0, 1)
         pnlAspects.Controls.Add(lblProfesionalTitle, 1, 0)
-        pnlAspects.Controls.Add(lblProfesionalVal, 1, 1)
+        pnlAspects.Controls.Add(pnlProfVal, 1, 1)
         pnlAspects.Controls.Add(lblKepribadianTitle, 2, 0)
-        pnlAspects.Controls.Add(lblKepribadianVal, 2, 1)
+        pnlAspects.Controls.Add(pnlKepVal, 2, 1)
         pnlAspects.Controls.Add(lblSosialTitle, 3, 0)
-        pnlAspects.Controls.Add(lblSosialVal, 3, 1)
-        pnlAspects.Location = New Point(270, 20)
+        pnlAspects.Controls.Add(pnlSosVal, 3, 1)
+        pnlAspects.Location = New Point(270, 14)
         pnlAspects.Name = "pnlAspects"
         pnlAspects.RowCount = 2
-        pnlAspects.RowStyles.Add(New RowStyle(SizeType.Absolute, 40.0F))
-        pnlAspects.RowStyles.Add(New RowStyle(SizeType.Absolute, 44.0F))
-        pnlAspects.Size = New Size(818, 84)
+        pnlAspects.RowStyles.Add(New RowStyle(SizeType.Absolute, 50.0F))
+        pnlAspects.RowStyles.Add(New RowStyle(SizeType.Absolute, 46.0F))
+        pnlAspects.Size = New Size(818, 96)
         pnlAspects.TabIndex = 4
         ' 
         ' lblPedagogikTitle
@@ -685,16 +705,38 @@ Partial Class dashboard_dosen
         lblPedagogikTitle.Text = "Kompetensi Pedagogik"
         lblPedagogikTitle.TextAlign = ContentAlignment.BottomLeft
         ' 
+        ' pnlPedVal
+        ' 
+        pnlPedVal.Controls.Add(lblPedagogikScale)
+        pnlPedVal.Controls.Add(lblPedagogikVal)
+        pnlPedVal.Dock = DockStyle.Fill
+        pnlPedVal.Location = New Point(3, 40)
+        pnlPedVal.Margin = New Padding(3, 0, 4, 0)
+        pnlPedVal.Name = "pnlPedVal"
+        pnlPedVal.Size = New Size(197, 44)
+        pnlPedVal.TabIndex = 1
+        ' 
         ' lblPedagogikVal
         ' 
         lblPedagogikVal.AutoSize = True
         lblPedagogikVal.Font = New Font("Segoe UI", 16.0F, FontStyle.Bold)
         lblPedagogikVal.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        lblPedagogikVal.Location = New Point(3, 40)
+        lblPedagogikVal.Location = New Point(0, 2)
         lblPedagogikVal.Name = "lblPedagogikVal"
         lblPedagogikVal.Size = New Size(72, 37)
-        lblPedagogikVal.TabIndex = 1
+        lblPedagogikVal.TabIndex = 0
         lblPedagogikVal.Text = "0.00"
+        ' 
+        ' lblPedagogikScale
+        ' 
+        lblPedagogikScale.AutoSize = True
+        lblPedagogikScale.Font = New Font("Segoe UI", 9.0F)
+        lblPedagogikScale.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
+        lblPedagogikScale.Location = New Point(74, 15)
+        lblPedagogikScale.Name = "lblPedagogikScale"
+        lblPedagogikScale.Size = New Size(46, 20)
+        lblPedagogikScale.TabIndex = 1
+        lblPedagogikScale.Text = "/ 5.00"
         ' 
         ' lblProfesionalTitle
         ' 
@@ -709,16 +751,38 @@ Partial Class dashboard_dosen
         lblProfesionalTitle.Text = "Kompetensi Profesional"
         lblProfesionalTitle.TextAlign = ContentAlignment.BottomLeft
         ' 
+        ' pnlProfVal
+        ' 
+        pnlProfVal.Controls.Add(lblProfesionalScale)
+        pnlProfVal.Controls.Add(lblProfesionalVal)
+        pnlProfVal.Dock = DockStyle.Fill
+        pnlProfVal.Location = New Point(207, 40)
+        pnlProfVal.Margin = New Padding(3, 0, 4, 0)
+        pnlProfVal.Name = "pnlProfVal"
+        pnlProfVal.Size = New Size(197, 44)
+        pnlProfVal.TabIndex = 3
+        ' 
         ' lblProfesionalVal
         ' 
         lblProfesionalVal.AutoSize = True
         lblProfesionalVal.Font = New Font("Segoe UI", 16.0F, FontStyle.Bold)
         lblProfesionalVal.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        lblProfesionalVal.Location = New Point(218, 40)
+        lblProfesionalVal.Location = New Point(0, 2)
         lblProfesionalVal.Name = "lblProfesionalVal"
         lblProfesionalVal.Size = New Size(72, 37)
-        lblProfesionalVal.TabIndex = 3
+        lblProfesionalVal.TabIndex = 0
         lblProfesionalVal.Text = "0.00"
+        ' 
+        ' lblProfesionalScale
+        ' 
+        lblProfesionalScale.AutoSize = True
+        lblProfesionalScale.Font = New Font("Segoe UI", 9.0F)
+        lblProfesionalScale.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
+        lblProfesionalScale.Location = New Point(74, 15)
+        lblProfesionalScale.Name = "lblProfesionalScale"
+        lblProfesionalScale.Size = New Size(46, 20)
+        lblProfesionalScale.TabIndex = 1
+        lblProfesionalScale.Text = "/ 5.00"
         ' 
         ' lblKepribadianTitle
         ' 
@@ -733,16 +797,38 @@ Partial Class dashboard_dosen
         lblKepribadianTitle.Text = "Kompetensi Kepribadian"
         lblKepribadianTitle.TextAlign = ContentAlignment.BottomLeft
         ' 
+        ' pnlKepVal
+        ' 
+        pnlKepVal.Controls.Add(lblKepribadianScale)
+        pnlKepVal.Controls.Add(lblKepribadianVal)
+        pnlKepVal.Dock = DockStyle.Fill
+        pnlKepVal.Location = New Point(411, 40)
+        pnlKepVal.Margin = New Padding(3, 0, 4, 0)
+        pnlKepVal.Name = "pnlKepVal"
+        pnlKepVal.Size = New Size(197, 44)
+        pnlKepVal.TabIndex = 5
+        ' 
         ' lblKepribadianVal
         ' 
         lblKepribadianVal.AutoSize = True
         lblKepribadianVal.Font = New Font("Segoe UI", 16.0F, FontStyle.Bold)
         lblKepribadianVal.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        lblKepribadianVal.Location = New Point(433, 40)
+        lblKepribadianVal.Location = New Point(0, 2)
         lblKepribadianVal.Name = "lblKepribadianVal"
         lblKepribadianVal.Size = New Size(72, 37)
-        lblKepribadianVal.TabIndex = 5
+        lblKepribadianVal.TabIndex = 0
         lblKepribadianVal.Text = "0.00"
+        ' 
+        ' lblKepribadianScale
+        ' 
+        lblKepribadianScale.AutoSize = True
+        lblKepribadianScale.Font = New Font("Segoe UI", 9.0F)
+        lblKepribadianScale.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
+        lblKepribadianScale.Location = New Point(74, 15)
+        lblKepribadianScale.Name = "lblKepribadianScale"
+        lblKepribadianScale.Size = New Size(46, 20)
+        lblKepribadianScale.TabIndex = 1
+        lblKepribadianScale.Text = "/ 5.00"
         ' 
         ' lblSosialTitle
         ' 
@@ -757,16 +843,38 @@ Partial Class dashboard_dosen
         lblSosialTitle.Text = "Kompetensi Sosial"
         lblSosialTitle.TextAlign = ContentAlignment.BottomLeft
         ' 
+        ' pnlSosVal
+        ' 
+        pnlSosVal.Controls.Add(lblSosialScale)
+        pnlSosVal.Controls.Add(lblSosialVal)
+        pnlSosVal.Dock = DockStyle.Fill
+        pnlSosVal.Location = New Point(615, 40)
+        pnlSosVal.Margin = New Padding(3, 0, 4, 0)
+        pnlSosVal.Name = "pnlSosVal"
+        pnlSosVal.Size = New Size(200, 44)
+        pnlSosVal.TabIndex = 7
+        ' 
         ' lblSosialVal
         ' 
         lblSosialVal.AutoSize = True
         lblSosialVal.Font = New Font("Segoe UI", 16.0F, FontStyle.Bold)
         lblSosialVal.ForeColor = Color.FromArgb(CByte(30), CByte(59), CByte(51))
-        lblSosialVal.Location = New Point(648, 40)
+        lblSosialVal.Location = New Point(0, 2)
         lblSosialVal.Name = "lblSosialVal"
         lblSosialVal.Size = New Size(72, 37)
-        lblSosialVal.TabIndex = 7
+        lblSosialVal.TabIndex = 0
         lblSosialVal.Text = "0.00"
+        ' 
+        ' lblSosialScale
+        ' 
+        lblSosialScale.AutoSize = True
+        lblSosialScale.Font = New Font("Segoe UI", 9.0F)
+        lblSosialScale.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
+        lblSosialScale.Location = New Point(74, 15)
+        lblSosialScale.Name = "lblSosialScale"
+        lblSosialScale.Size = New Size(46, 20)
+        lblSosialScale.TabIndex = 1
+        lblSosialScale.Text = "/ 5.00"
         ' 
         ' tblMetricCards
         ' 
@@ -808,9 +916,9 @@ Partial Class dashboard_dosen
         lblTotalTitle.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
         lblTotalTitle.Location = New Point(16, 12)
         lblTotalTitle.Name = "lblTotalTitle"
-        lblTotalTitle.Size = New Size(142, 20)
+        lblTotalTitle.Size = New Size(134, 20)
         lblTotalTitle.TabIndex = 0
-        lblTotalTitle.Text = "TOTAL MAHASISWA"
+        lblTotalTitle.Text = "TARGET EVALUASI"
         ' 
         ' lblTotalMahasiswa
         ' 
@@ -825,14 +933,15 @@ Partial Class dashboard_dosen
         ' 
         ' lblTotalSub
         ' 
-        lblTotalSub.AutoSize = True
+        lblTotalSub.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+        lblTotalSub.AutoEllipsis = True
         lblTotalSub.Font = New Font("Segoe UI", 8.0F)
         lblTotalSub.ForeColor = Color.FromArgb(CByte(108), CByte(117), CByte(125))
         lblTotalSub.Location = New Point(16, 80)
         lblTotalSub.Name = "lblTotalSub"
-        lblTotalSub.Size = New Size(172, 19)
+        lblTotalSub.Size = New Size(235, 19)
         lblTotalSub.TabIndex = 2
-        lblTotalSub.Text = "Target responden terdaftar"
+        lblTotalSub.Text = "Target pengisian per MK"
         ' 
         ' cardSudah
         ' 
@@ -926,7 +1035,7 @@ Partial Class dashboard_dosen
         lblBelumSub.Name = "lblBelumSub"
         lblBelumSub.Size = New Size(193, 19)
         lblBelumSub.TabIndex = 2
-        lblBelumSub.Text = "Menunggu respon mahasiswa"
+        lblBelumSub.Text = "Menunggu respon evaluasi"
         ' 
         ' cardPersen
         ' 
@@ -1065,7 +1174,7 @@ Partial Class dashboard_dosen
         ' colMkSkor
         ' 
         colMkSkor.FillWeight = 85.0F
-        colMkSkor.HeaderText = "Rata-rata Skor"
+        colMkSkor.HeaderText = "Skor (1-5)"
         colMkSkor.MinimumWidth = 85
         colMkSkor.Name = "colMkSkor"
         colMkSkor.ReadOnly = True
@@ -1392,6 +1501,14 @@ Partial Class dashboard_dosen
         pnlScoreCard.PerformLayout()
         pnlAspects.ResumeLayout(False)
         pnlAspects.PerformLayout()
+        pnlPedVal.ResumeLayout(False)
+        pnlPedVal.PerformLayout()
+        pnlProfVal.ResumeLayout(False)
+        pnlProfVal.PerformLayout()
+        pnlKepVal.ResumeLayout(False)
+        pnlKepVal.PerformLayout()
+        pnlSosVal.ResumeLayout(False)
+        pnlSosVal.PerformLayout()
         tblMetricCards.ResumeLayout(False)
         cardTotal.ResumeLayout(False)
         cardTotal.PerformLayout()

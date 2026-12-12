@@ -359,7 +359,7 @@
 ---
 
 ### Bug #15 - Inkonsistensi skala & label metrik di Portal Dosen
-- [ ] Test Sebelum Fix | [ ] Test Sesudah Fix *(Status di `bugs.md`: Belum diperbaiki)*
+- [ ] Test Sebelum Fix | [x] Test Sesudah Fix *(Status di `bugs.md`: Sudah diperbaiki)*
 
 **Skenario Sebelum Diperbaiki:**
 - Di **Statistik Hasil EDOM**, 4 skor kompetensi (skala `1–5`, mis. `4.30`) tampil tanpa keterangan `/ 5.00` tepat di samping **Indeks Kinerja Dosen** yang memakai `/ 100`, sehingga pembaca bisa bingung membaca skala.
@@ -446,11 +446,11 @@
 1. Login sebagai dosen `198410282019031005` / `dosen123`.
 2. Buka tab **Mata Kuliah Diajar**, lalu klik **Lihat Butir** pada *Pemrograman Web Lanjut* (`TI 3C`) untuk membuka **Rincian Nilai per Butir**.
 3. Klik dropdown **Filter predikat** dan pilih masing-masing opsi satu per satu:
-   - `Semua predikat - 27 butir`
-   - `Sangat Baik (>= 4.50) - ... butir`
-   - `Baik (3.75 - 4.49) - ... butir`
-   - `Cukup (3.00 - 3.74) - ... butir`
-   - `Perlu Evaluasi (< 3.00) - ... butir`
+   - `Semua predikat`
+   - `Baik (>= 4.00) - ... butir`
+   - `Cukup (3.00 - 3.99) - ... butir`
+   - `Kurang (< 3.00) - ... butir`
+   - `Belum ada jawaban - ... butir`
 4. Periksa apakah seluruh teks di kotak dropdown maupun daftar tarik-turunnya terbaca lengkap tanpa terpotong, baik pada ukuran normal maupun saat jendela diperkecil ke ukuran minimum (`760 x 560`).
 
 **Skenario Sesudah Diperbaiki:**

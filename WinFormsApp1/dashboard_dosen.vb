@@ -8,6 +8,7 @@ Public Class dashboard_dosen
     Private ReadOnly InactiveMenuColor As Color = Color.FromArgb(46, 82, 72)
     Private ReadOnly LowProgressColor As Color = Color.FromArgb(176, 42, 55)
     Private ReadOnly BoldGridFont As New Font("Segoe UI", 9.5F, FontStyle.Bold)
+    Private ReadOnly MetricToolTip As New ToolTip()
 
     Public Property Username As String
     Public Property LoginForm As Form1
@@ -44,6 +45,36 @@ Public Class dashboard_dosen
             cmbPeriode.SelectedIndex = 0
         End If
         initializingPeriode = False
+
+        PositionAspectScales()
+
+        Const targetTip As String =
+            "Akumulasi target pengisian evaluasi dari seluruh mata kuliah/kelas pada cakupan aktif (bukan jumlah kepala mahasiswa unik jika mengajar lebih dari 1 MK di kelas yang sama)."
+        MetricToolTip.SetToolTip(cardTotal, targetTip)
+        MetricToolTip.SetToolTip(lblTotalTitle, targetTip)
+        MetricToolTip.SetToolTip(lblTotalSub, targetTip)
+
+        Const fuzzyTip As String =
+            "Indeks Kinerja Dosen dihitung dengan Fuzzy Tsukamoto skala 0-100 (> 75 Baik, 50-75 Cukup, < 50 Kurang)."
+        MetricToolTip.SetToolTip(lblScoreCardTitle, fuzzyTip)
+        MetricToolTip.SetToolTip(lblPredikatBadge, fuzzyTip)
+
+        Const aspekTip As String =
+            "Rata-rata skor kompetensi pada skala 1.00 - 5.00 (>= 4.00 Baik, 3.00-3.99 Cukup, < 3.00 Kurang)."
+        MetricToolTip.SetToolTip(pnlAspects, aspekTip)
+    End Sub
+
+    Private Sub PositionAspectScales()
+        Dim pairs As (Val As Label, Scale As Label)() = {
+            (lblPedagogikVal, lblPedagogikScale),
+            (lblProfesionalVal, lblProfesionalScale),
+            (lblKepribadianVal, lblKepribadianScale),
+            (lblSosialVal, lblSosialScale)
+        }
+        For Each pair In pairs
+            pair.Scale.Left = pair.Val.Right - 3
+            pair.Scale.Top = Math.Max(0, pair.Val.Bottom - pair.Scale.Height - 4)
+        Next
     End Sub
 
     Private Function SelectedPeriode() As String
@@ -219,7 +250,11 @@ Public Class dashboard_dosen
     Private Sub RenderStatistik(stats As DosenEdomStatistik, adaFilter As Boolean)
         ' 1. Kartu Ringkasan Metrik Pengisian EDOM
         lblTotalMahasiswa.Text = stats.TotalMahasiswa.ToString()
-        lblTotalSub.Text = If(adaFilter, "Total mahasiswa sesuai filter", "Total mahasiswa yang diajar")
+        If stats.JumlahMahasiswaUnik > 0 AndAlso stats.JumlahMahasiswaUnik <> stats.TotalMahasiswa Then
+            lblTotalSub.Text = $"Per MK ({stats.JumlahMahasiswaUnik} mhs unik)"
+        Else
+            lblTotalSub.Text = If(adaFilter, "Target pengisian sesuai filter", "Target pengisian per MK")
+        End If
         lblSudahMengisi.Text = stats.SudahMengisi.ToString()
         lblBelumMengisi.Text = stats.BelumMengisi.ToString()
         lblPersentase.Text = $"{stats.Persentase:0.0}%"
@@ -259,6 +294,7 @@ Public Class dashboard_dosen
         lblProfesionalVal.Text = stats.SkorProfesional.ToString("0.00")
         lblKepribadianVal.Text = stats.SkorKepribadian.ToString("0.00")
         lblSosialVal.Text = stats.SkorSosial.ToString("0.00")
+        PositionAspectScales()
 
         ' 2b. Grafik Fuzzy Tsukamoto (Fuzzifikasi Input & Output)
         fuzzyChart.SetData(stats.DetailFuzzy)
@@ -613,6 +649,8 @@ Public Class dashboard_dosen
     Private Sub dashboard_dosen_FormClosed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed
         tmrAutoRefresh.Stop()
         tmrAutoRefresh.Dispose()
+        MetricToolTip.Dispose()
+        BoldGridFont.Dispose()
         If Not loggingOut Then
             Application.Exit()
         End If

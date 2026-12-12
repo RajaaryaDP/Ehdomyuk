@@ -11,6 +11,7 @@ Public Class FormRincianButir
 
     Private ReadOnly WarnaUtama As Color = Color.FromArgb(30, 59, 51)
     Private ReadOnly WarnaBarisKompetensi As Color = Color.FromArgb(236, 241, 234)
+    Private ReadOnly WarnaCukup As Color = Color.FromArgb(146, 64, 14)
     Private ReadOnly WarnaError As Color = Color.FromArgb(176, 42, 55)
     Private ReadOnly WarnaRedup As Color = Color.FromArgb(108, 117, 125)
 
@@ -43,13 +44,12 @@ Public Class FormRincianButir
             col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter
         Next
 
-        ' Value = teks predikat persis seperti hasil PredikatSkor(); kosong = semua.
+        ' Value = teks predikat persis seperti hasil PredikatSkor(); selaras 3 tingkat predikat Fuzzy (Baik, Cukup, Kurang).
         cmbPredikat.Items.AddRange(New Object() {
             New FilterOption("", "Semua predikat"),
-            New FilterOption("Sangat Baik", "Sangat Baik (>= 4.50)"),
-            New FilterOption("Baik", "Baik (3.75 - 4.49)"),
-            New FilterOption("Cukup", "Cukup (3.00 - 3.74)"),
-            New FilterOption("Perlu Evaluasi", "Perlu Evaluasi (< 3.00)"),
+            New FilterOption("Baik", "Baik (>= 4.00)"),
+            New FilterOption("Cukup", "Cukup (3.00 - 3.99)"),
+            New FilterOption("Kurang", "Kurang (< 3.00)"),
             New FilterOption(PredikatBelumAda, "Belum ada jawaban")
         })
         cmbPredikat.SelectedIndex = 0
@@ -105,7 +105,7 @@ Public Class FormRincianButir
         Dim tertinggi As RataRataButirItem = terjawab.OrderByDescending(Function(b) b.RataRata).ThenBy(Function(b) b.Nomor).First()
 
         lblRingkasan.Text =
-            $"Rata-rata seluruh butir {rataKeseluruhan:0.00} ({PredikatSkor(rataKeseluruhan)}) dari {responden} responden.   " &
+            $"Rata-rata seluruh butir {rataKeseluruhan:0.00} / 5.00 ({PredikatSkor(rataKeseluruhan)}) dari {responden} responden.   " &
             $"Tertinggi: butir {tertinggi.Nomor} ({tertinggi.RataRata:0.00}).   Terendah: butir {terendah.Nomor} ({terendah.RataRata:0.00})."
 
         ' Tampilkan jumlah butir per predikat di dropdown supaya dosen tahu pilihan mana yang ada isinya.
@@ -150,18 +150,27 @@ Public Class FormRincianButir
             End With
 
             For Each butir In butirTampil
+                Dim predikatItem As String = PredikatButir(butir)
                 Dim idx As Integer = dgvButir.Rows.Add(
                     butir.Nomor,
                     butir.Pertanyaan,
                     butir.Responden,
                     If(butir.Responden > 0, butir.RataRata.ToString("0.00"), "-"),
-                    PredikatButir(butir))
+                    predikatItem)
 
-                If butir.Responden > 0 AndAlso butir.RataRata < 3.0 Then
-                    For Each kolom In {colRataRata.Index, colPredikat.Index}
-                        dgvButir.Rows(idx).Cells(kolom).Style.ForeColor = WarnaError
-                        dgvButir.Rows(idx).Cells(kolom).Style.SelectionForeColor = WarnaError
-                    Next
+                If butir.Responden > 0 Then
+                    If String.Equals(predikatItem, "Kurang", StringComparison.OrdinalIgnoreCase) Then
+                        For Each kolom In {colRataRata.Index, colPredikat.Index}
+                            dgvButir.Rows(idx).Cells(kolom).Style.ForeColor = WarnaError
+                            dgvButir.Rows(idx).Cells(kolom).Style.SelectionForeColor = WarnaError
+                        Next
+                    ElseIf String.Equals(predikatItem, "Cukup", StringComparison.OrdinalIgnoreCase) Then
+                        dgvButir.Rows(idx).Cells(colPredikat.Index).Style.ForeColor = WarnaCukup
+                        dgvButir.Rows(idx).Cells(colPredikat.Index).Style.SelectionForeColor = WarnaCukup
+                    ElseIf String.Equals(predikatItem, "Baik", StringComparison.OrdinalIgnoreCase) Then
+                        dgvButir.Rows(idx).Cells(colPredikat.Index).Style.ForeColor = WarnaUtama
+                        dgvButir.Rows(idx).Cells(colPredikat.Index).Style.SelectionForeColor = WarnaUtama
+                    End If
                 End If
                 jumlahTampil += 1
             Next
@@ -210,11 +219,12 @@ Public Class FormRincianButir
         Return Math.Round(butir.Sum(Function(b) b.RataRata * b.Responden) / totalResponden, 2)
     End Function
 
+    ' Selaras dengan 3 tingkat predikat Fuzzy Tsukamoto (Baik, Cukup, Kurang) pada domain input 1-5:
+    ' >= 4.00 Baik, 3.00 - 3.99 Cukup, < 3.00 Kurang.
     Private Shared Function PredikatSkor(skor As Double) As String
-        If skor >= 4.5 Then Return "Sangat Baik"
-        If skor >= 3.75 Then Return "Baik"
+        If skor >= 4.0 Then Return "Baik"
         If skor >= 3.0 Then Return "Cukup"
-        If skor > 0 Then Return "Perlu Evaluasi"
+        If skor > 0 Then Return "Kurang"
         Return PredikatBelumAda
     End Function
 
